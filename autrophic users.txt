@@ -1,0 +1,6988 @@
+-- autrophic | resolver + ragebot + jump scout + fake peek + ghost bait
+-- Built on the fatality.cat 2.1 resolver. Uses only the in-game Lua API.
+-- Menu toggle: RightShift (configurable in the Config tab)
+
+local BUILD = "autrophic-3.9"
+local BUILD_LABEL = "autrophic 3.9"
+-- "user" = public build (clan tag locked to "autrophic user"), "admin" = owner build
+local EDITION = "user"
+local USER_TAG, OWNER_TAG = "autrophic user", "autrophic owner"
+
+local localPlayer = game:GetService("Players").LocalPlayer
+assert(
+    localPlayer and (type(localPlayer.UserId) == "number") and (localPlayer.UserId > 0) and ((localPlayer.UserId % 1) == 0),
+    "script needs a signed-in local player"
+)
+
+local function finite(n)
+    return (type(n) == "number") and (n == n) and (math.abs(n) < math.huge)
+end
+
+local function wrap(n)
+    return ((n + 180) % 360) - 180
+end
+
+local function clampPitch(n)
+    return math.clamp(n, -89, 89)
+end
+
+local function trimStr(s)
+    return ((type(s) == "string") and (s:match("^%s*(.-)%s*$") or "")) or ""
+end
+
+local function clone(value)
+    if (type(value) ~= "table") then
+        return value
+    end
+    local out = {}
+    for k, v in pairs(value) do
+        out[k] = clone(v)
+    end
+    return out
+end
+
+local function nowSafe()
+    if ((type(globals) == "table") and (type(globals.realtime) == "function")) then
+        local ok, t = pcall(globals.realtime)
+        if (ok and finite(t)) then
+            return t
+        end
+    end
+    return (os.clock and os.clock()) or 0
+end
+
+local function requireAPI(lib, name)
+    assert((type(lib) == "table") and (type(lib[name]) == "function"), "Missing API: " .. tostring(name))
+end
+
+local MODES = {"Auto", "Adaptive", "Brute-force", "Debug"}
+
+local function resolverMode(value)
+    if ((value == "Auto DT") or (value == "Animation") or (value == "Jitter") or (value == "Native")) then
+        return "Auto"
+    end
+    return value
+end
+
+local AIR_HITBOX_MODES = {"Off", "Head + Body", "Body", "Head", "Auto (distance)"}
+local AIR_HITBOXES = {
+    ["Head + Body"] = {"head", "chest", "pelvis"},
+    ["Body"] = {"chest", "pelvis"},
+    ["Head"] = {"head"}
+}
+local PEEK_KEYS = {"C", "X", "Z", "V", "B", "Q", "E", "F", "G", "LeftAlt", "LeftShift", "CapsLock", "Mouse4", "Mouse5"}
+local COLOR_NAMES = {"Autrophic", "Red", "Pink", "Violet", "Cyan", "Green", "Yellow", "White"}
+local COLOR_RGB = {
+    Autrophic = {176, 84, 255},
+    Red = {235, 60, 70},
+    Pink = {240, 40, 100},
+    Violet = {150, 104, 255},
+    Cyan = {64, 214, 230},
+    Green = {90, 230, 120},
+    Yellow = {245, 210, 70},
+    White = {235, 235, 245}
+}
+local function colorOf(name)
+    local c = COLOR_RGB[name] or COLOR_RGB.Cyan
+    return Color3.fromRGB(c[1], c[2], c[3])
+end
+
+-- ----------------------------------------------------------------------------
+-- Settings
+-- ----------------------------------------------------------------------------
+local function defaults()
+    return {
+        resolver = {
+            enabled = true,
+            mode = "Auto",
+            pitch = "Auto",
+            bodyAfter = 3,
+            cycleAfter = 1,
+            safe = false,
+            memory = 12,
+            dtHold = true,
+            dtWindowMs = 150,
+            fakePitch = true,
+            disableBuiltinBaim = true,
+            defensiveHold = true,
+            noAaDetect = true,
+            adaptiveMp = true,
+            mpAggression = 50,
+            mpGlobal = true,
+            flipOnMiss = true,
+            sideMemory = true,
+            lethalBaim = 40,
+            dtBaim = true,
+            airSafe = true,
+            persistMemory = true,
+            smartDt = true,
+            safeAfterMiss = true,
+            jitterBaim = true,
+            lethalMinDmg = true,
+            unknownAsResolver = true,
+            stockHybrid = true,
+            headFirst = true,
+            lethalSafe = true,
+            debug = false
+        },
+        jump = {
+            enabled = true,
+            scoutOnly = true,
+            airHitboxes = "Head + Body",
+            airBaim = false,
+            airSafePoint = true,
+            airHitchanceOn = true,
+            airHitchance = 45,
+            apexWait = true,
+            apexWindow = 12,
+            adaptiveHc = true,
+            airMinDmgOn = false,
+            airMinDmg = 60,
+            groundAdaptive = true,
+            waitMode = "Smart",
+            landWait = true,
+            landDist = 3,
+            fakeLand = true,
+            fakeLandMode = "When seen",
+            fakeLandChoke = 8,
+            fakeLandInd = true,
+            maxWait = 300,
+            autoScout = true,
+            jsInd = true
+        },
+        peek = {
+            enabled = true,
+            key = "C",
+            mode = "Hold",
+            autoLead = 150,
+            autoRange = 2000,
+            autoMinSpeed = 2,
+            autoMax = 900,
+            autoChoke = 6,
+            autoTeleport = false,
+            maxBack = 15,
+            assistLink = true,
+            assistKey = "Q",
+            assistMode = "Hold",
+            assistTime = 1200,
+            choke = 14,
+            needDt = false,
+            shift = true,
+            shiftTicks = 12,
+            teleport = true,
+            indicator = true,
+            ring = true
+        },
+        snap = {
+            enabled = true,
+            key = "LeftAlt",
+            markMode = "Press to mark",
+            onClick = true,
+            maxDist = 30,
+            markTime = 8,
+            needDt = false,
+            shift = true,
+            shiftTicks = 12,
+            chokeMarked = false,
+            indicator = true,
+            ring = true
+        },
+        rapid = {
+            enabled = true,
+            shiftTicks = 12,
+            skipSnipers = false
+        },
+        misc = {
+            -- ovr* = old override keys (removed in 1.8, kept only so old share codes still load)
+            ovrDmgKey = "Z",
+            ovrDmgMode = "Hold",
+            ovrDmg = 10,
+            ovrBaimKey = "X",
+            ovrBaimMode = "Hold",
+            ovrSafeKey = "V",
+            ovrSafeMode = "Hold",
+            ovrIndicator = true,
+            missLog = true,
+            hitLog = false,
+            hitsound = true,
+            hitsoundName = "Ping",
+            hitsoundId = "",
+            hitsoundVol = 60,
+            antiDefensive = true,
+            landWarn = true,
+            landSound = true,
+            landPeek = true,
+            tracers = true,
+            tracerWalls = true,
+            tracerTime = 1500
+        },
+        ind = {
+            offsetX = 0,
+            offsetY = 0,
+            size = 12,
+            color = "Accent",
+            font = "Gotham",
+            outline = true,
+            preview = false
+        },
+        clantag = {
+            enabled = true,
+            text = "autrophic",
+            style = "Typewriter",
+            speed = 300
+        },
+        ui = {
+            accent = "Autrophic",
+            key = "RightShift",
+            preset = "",
+            theme = "",
+            lateFix = false -- one-time fixes live in ui, so configs / imports never undo them
+        }
+    }
+end
+
+-- Recommended values for hitting + fake peek. Keys and colors are left alone.
+local PRESET_ID = "rage-1.1"
+local function applyRecommended(st)
+    local r = st.resolver
+    r.enabled, r.mode, r.pitch, r.fakePitch = true, "Auto", "Auto", true
+    r.bodyAfter, r.cycleAfter, r.memory = 2, 1, 12
+    r.safe, r.airSafe = false, true
+    r.dtHold, r.dtWindowMs, r.dtBaim = true, 150, true
+    r.disableBuiltinBaim, r.defensiveHold, r.noAaDetect = true, true, true
+    r.adaptiveMp, r.mpAggression, r.mpGlobal = true, 55, true
+    r.flipOnMiss, r.sideMemory, r.lethalBaim = true, true, 50
+    r.persistMemory, r.smartDt = true, true
+    r.safeAfterMiss, r.jitterBaim, r.lethalMinDmg = true, true, true
+    r.unknownAsResolver = true
+    r.stockHybrid = true
+    r.headFirst = true
+    r.debug = false
+
+    local j = st.jump
+    j.enabled, j.scoutOnly = true, true
+    j.airHitboxes, j.airBaim, j.airSafePoint = "Head + Body", false, true
+    j.apexWait, j.apexWindow = true, 12
+    j.airHitchanceOn, j.airHitchance, j.adaptiveHc = true, 50, true
+    j.airMinDmgOn = false
+    j.groundAdaptive = true
+
+    local pk = st.peek
+    pk.enabled, pk.mode, pk.choke, pk.needDt = true, "Auto", 14, false
+    pk.autoLead, pk.autoRange, pk.autoMinSpeed, pk.autoMax = 150, 2000, 2, 900
+    pk.autoChoke, pk.autoTeleport, pk.maxBack = 6, false, 15
+    pk.assistLink, pk.assistKey, pk.assistMode = true, "Q", "Hold"
+    pk.assistTime = 1200
+    pk.shift, pk.shiftTicks, pk.teleport = true, 12, true
+    pk.indicator, pk.ring = true, true
+
+    local b = st.snap
+    b.enabled, b.markMode, b.onClick, b.maxDist = true, "Press to mark", true, 30
+    b.markTime = 8
+    b.needDt, b.shift, b.chokeMarked = false, false, false
+    b.indicator, b.ring = true, true
+
+    local rp = st.rapid
+    rp.enabled, rp.shiftTicks, rp.skipSnipers = true, 12, false
+
+    st.ui.preset = PRESET_ID
+end
+
+-- Rules for loading saved values: numbers {min, max, integer}, strings = list of choices.
+local RULES = {
+    resolver = {
+        mode = MODES,
+        pitch = {"Auto", "Raw", "Off"},
+        bodyAfter = {0, 5, true},
+        cycleAfter = {1, 5, true},
+        memory = {3, 60, true},
+        dtWindowMs = {50, 250, true},
+        mpAggression = {0, 100, true},
+        lethalBaim = {0, 100, true}
+    },
+    jump = {
+        airHitboxes = AIR_HITBOX_MODES,
+        airHitchance = {0, 100, true},
+        apexWindow = {2, 40, true},
+        airMinDmg = {1, 120, true},
+        waitMode = {"Smart", "Apex", "Accuracy"},
+        landDist = {1, 8, true},
+        fakeLandMode = {"When seen", "Always"},
+        fakeLandChoke = {1, 14, true},
+        maxWait = {100, 1000, true}
+    },
+    peek = {
+        key = PEEK_KEYS,
+        mode = {"Hold", "Toggle", "Auto"},
+        autoLead = {0, 400, true},
+        autoRange = {50, 5000, true},
+        autoMinSpeed = {0, 30, true},
+        autoMax = {200, 3000, true},
+        autoChoke = {1, 14, true},
+        maxBack = {3, 100, true},
+        assistKey = PEEK_KEYS,
+        assistMode = {"Hold", "Toggle"},
+        assistTime = {300, 3000, true},
+        choke = {1, 14, true},
+        shiftTicks = {1, 14, true}
+    },
+    snap = {
+        key = PEEK_KEYS,
+        markMode = {"Press to mark", "Hold to mark"},
+        maxDist = {5, 100, true},
+        markTime = {2, 30, true},
+        shiftTicks = {1, 14, true}
+    },
+    rapid = {
+        shiftTicks = {1, 16, true}
+    },
+    misc = {
+        ovrDmgKey = PEEK_KEYS,
+        ovrDmgMode = {"Hold", "Toggle"},
+        ovrDmg = {1, 120, true},
+        ovrBaimKey = PEEK_KEYS,
+        ovrBaimMode = {"Hold", "Toggle"},
+        ovrSafeKey = PEEK_KEYS,
+        ovrSafeMode = {"Hold", "Toggle"},
+        hitsoundName = {"Ping", "Click", "Button", "Custom"},
+        hitsoundVol = {0, 100, true},
+        tracerTime = {300, 5000, true}
+    },
+    ind = {
+        offsetX = {-400, 400, true},
+        offsetY = {-300, 300, true},
+        size = {8, 18, true},
+        color = {"Accent", "Autrophic", "Red", "Pink", "Violet", "Cyan", "Green", "Yellow", "White"},
+        font = {"Gotham", "Code", "Arcade", "Source"}
+    },
+    clantag = {
+        style = {"Typewriter", "Scroll", "Static"},
+        speed = {100, 1000, true}
+    },
+    ui = {
+        accent = COLOR_NAMES
+    }
+}
+
+local function member(value, list)
+    for _, v in ipairs(list) do
+        if (v == value) then
+            return true
+        end
+    end
+    return false
+end
+
+local function validate(saved)
+    local out = defaults()
+    if (type(saved) ~= "table") then
+        return out
+    end
+    for section, defs in pairs(out) do
+        local src = saved[section]
+        local rules = RULES[section] or {}
+        if (type(src) == "table") then
+            for k, def in pairs(defs) do
+                local v = src[k]
+                local rule = rules[k]
+                if (section == "resolver") and (k == "mode") then
+                    v = resolverMode(v)
+                end
+                if ((v ~= nil) and (type(v) == type(def))) then
+                    if (type(v) == "number") then
+                        if (finite(v) and (not rule or ((v >= rule[1]) and (v <= rule[2]) and (not rule[3] or ((v % 1) == 0))))) then
+                            defs[k] = v
+                        end
+                    elseif (type(v) == "string") then
+                        if ((type(rule) ~= "table") or member(v, rule)) then
+                            if (k ~= "key") or ((#v > 0) and (#v <= 24) and v:match("^[A-Za-z0-9]+$")) then
+                                defs[k] = v
+                            end
+                        end
+                    else
+                        defs[k] = v
+                    end
+                end
+            end
+        end
+    end
+    out.resolver.debug = out.resolver.mode == "Debug"
+    return out
+end
+
+local Store = {key = "penablox.rage.v1." .. tostring(localPlayer.UserId)}
+Store.load = function()
+    if ((type(database) ~= "table") or (type(database.read) ~= "function")) then
+        return defaults()
+    end
+    local ok, raw = pcall(database.read, Store.key)
+    if (ok and (type(raw) == "table")) then
+        return validate(raw)
+    end
+    return defaults()
+end
+Store.save = function(settings)
+    if ((type(database) == "table") and (type(database.write) == "function")) then
+        pcall(database.write, Store.key, clone(settings))
+        if (type(database.flush) == "function") then
+            pcall(database.flush)
+        end
+        return true
+    end
+    return false
+end
+
+Settings = Store.load()
+if (Settings.ui.preset ~= PRESET_ID) then
+    applyRecommended(Settings)
+    Store.save(Settings)
+    print("[autrophic] recommended settings applied (" .. PRESET_ID .. ")")
+end
+Options = Settings.resolver
+-- [autrophic] old default tags -> new name, and the new theme once
+if ((Settings.clantag.text == "penablox.rage") or (Settings.clantag.text == "penablox rage")) then
+    Settings.clantag.text = "autrophic"
+end
+-- [autrophic 3.4] jump scouts fired too late: shorter max wait, no landing wait (once)
+-- owner build: the default tag becomes the owner tag (your own text stays)
+if ((EDITION == "admin") and ((Settings.clantag.text == "autrophic") or (Settings.clantag.text == USER_TAG))) then
+    Settings.clantag.text = OWNER_TAG
+end
+if not Settings.ui.lateFix then
+    Settings.ui.lateFix = true
+    Settings.jump.landWait = false
+    if (Settings.jump.maxWait >= 300) then
+        Settings.jump.maxWait = 150
+    end
+end
+if (Settings.ui.theme ~= "autrophic") then
+    Settings.ui.theme = "autrophic"
+    Settings.ui.accent = "Autrophic"
+end
+
+local alive = true
+
+-- Jump scout state is read by the resolver when it picks hitboxes.
+local JumpScout = {active = false}
+local FakeLand = {active = false, status = "off"} -- filled further below, read by Misc
+local Char = {} -- filled further below (character helpers)
+local MenuState = {open = true}
+
+-- [3.8] shared short caches: several modules ask the game the same thing in the
+-- same tick (weapon, DT state); one API call per ~tick is enough
+local Cache = {}
+do
+    local function memo(fn, ttl)
+        local r1, r2, at = nil, nil, -1
+        return function(fresh)
+            local t = nowSafe()
+            if (fresh or ((t - at) >= ttl)) then
+                r1, r2 = fn()
+                at = t
+            end
+            return r1, r2
+        end
+    end
+    Cache.memo = memo
+    -- returns ok, weaponTable (same shape as Cache.getWeapon())
+    Cache.getWeapon = memo(function()
+        if ((type(weapon) ~= "table") or (type(weapon.get_active) ~= "function")) then
+            return false, nil
+        end
+        return pcall(weapon.get_active)
+    end, 0.03)
+    -- returns ok, charged (same shape as Cache.dtCharged())
+    Cache.dtCharged = memo(function()
+        if ((type(rage) ~= "table") or (type(rage.is_double_tap_charged) ~= "function")) then
+            return false, nil
+        end
+        return pcall(rage.is_double_tap_charged)
+    end, 0.01)
+end
+
+-- [3.8] write a GUI/Part property only when the value really changes
+local PropCache = setmetatable({}, {__mode = "k"})
+local function setp(obj, key, val)
+    if (obj == nil) then
+        return
+    end
+    local c = PropCache[obj]
+    if not c then
+        c = {}
+        PropCache[obj] = c
+    end
+    if (c[key] ~= val) then
+        c[key] = val
+        pcall(function() obj[key] = val end)
+    end
+end
+
+-- [autrophic 3.8] shared look of all crosshair indicators (Ind tab)
+local IND_FONTS = {
+    Gotham = {Enum.Font.GothamBlack, Enum.Font.GothamBold},
+    Code = {Enum.Font.Code, Enum.Font.Code},
+    Arcade = {Enum.Font.Arcade, Enum.Font.Arcade},
+    Source = {Enum.Font.SourceSansBold, Enum.Font.SourceSans}
+}
+local IndStyle = {}
+local IndCache = setmetatable({}, {__mode = "k"})
+IndStyle.color = function()
+    local st = Settings and Settings.ind
+    local c = st and st.color
+    if ((c == nil) or (c == "Accent")) then
+        c = Settings.ui.accent
+    end
+    return colorOf(c)
+end
+-- box: the indicator's top object; labels: {object, base text size, "title"/"text"/"bar", base y}
+IndStyle.apply = function(box, baseY, labels)
+    local st = Settings and Settings.ind
+    if not (st and box) then
+        return
+    end
+    local parts = {st.offsetX, baseY + st.offsetY, st.size, st.font, tostring(st.outline)}
+    for _, l in ipairs(labels) do
+        parts[#parts + 1] = tostring(l[2])
+    end
+    local key = table.concat(parts, "|")
+    if (IndCache[box] == key) then
+        return
+    end
+    IndCache[box] = key
+    local scale = st.size / 12
+    local fonts = IND_FONTS[st.font] or IND_FONTS.Gotham
+    pcall(function() box.Position = UDim2.new(0.5, st.offsetX, 0.5, baseY + st.offsetY) end)
+    for _, l in ipairs(labels) do
+        local obj, base, kind, y = l[1], l[2], l[3], l[4]
+        pcall(function()
+            if (kind ~= "bar") then
+                obj.TextSize = math.max(6, math.floor((base * scale) + 0.5))
+                obj.Font = ((kind == "title") and fonts[1]) or fonts[2]
+                obj.TextStrokeTransparency = (st.outline and (((kind == "title") and 0.2) or 0.3)) or 1
+            end
+            if y then
+                obj.Position = UDim2.new(obj.Position.X.Scale, obj.Position.X.Offset, 0, math.floor((y * scale) + 0.5))
+            end
+        end)
+    end
+end
+
+-- every aa.reset done by this script goes through here, so the anti-aim knows
+-- it has to send its values again (instead of re-sending them every tick)
+local AAState = {epoch = 0}
+local function aaReset()
+    AAState.epoch = AAState.epoch + 1
+    if ((type(aa) == "table") and (type(aa.reset) == "function")) then
+        pcall(aa.reset)
+    end
+end
+local Resolver = {}
+do
+    requireAPI(entity, "get_enemies")
+    requireAPI(entity, "is_alive")
+    requireAPI(entity, "get_info")
+    requireAPI(entity, "get_player_angles_deg")
+    requireAPI(entity, "get_player_lby_deg")
+    requireAPI(plist, "get")
+    requireAPI(plist, "set")
+    requireAPI(rage, "get_target")
+    requireAPI(globals, "tickcount")
+    requireAPI(globals, "realtime")
+    requireAPI(events, "on_tick")
+    requireAPI(client, "set_event_callback")
+
+    Resolver.hits = 0
+    Resolver.misses = 0
+    Resolver.ignored = 0
+    Resolver.unknownShots = 0
+    Resolver.fault = nil
+    Resolver.fireEvents = 0
+    Resolver.hitEvents = 0
+    Resolver.missEvents = 0
+    Resolver.unmatchedResults = 0
+    Resolver.invalidEvents = 0
+    Resolver.trackedShots = 0
+    Resolver.outputLanguage = "en"
+    Resolver.trace = {}
+    Resolver.performance = {evaluations = 0, cached = 0}
+    Resolver.results = {
+        hits = 0,
+        misses = 0,
+        damage = 0,
+        reasons = {resolver = 0, spread = 0, occlusion = 0, death = 0, unknown = 0}
+    }
+    Resolver.dt = {groups = {}, sequence = 0, completed = 0, expired = 0, stale = 0, ambiguous = 0, last = "none"}
+
+    local keys = {
+        "Force body yaw value",
+        "Override yaw offset",
+        "Force pitch value",
+        "Override prefer body aim",
+        "Override safe point",
+        "Force pitch",
+        "Force body yaw",
+        "Override hitboxes"
+    }
+    local neutral = {0, 0, 0, "-", "-", false, false, nil}
+    local MP_FULL = {"head", "chest", "pelvis", "arms", "legs"}
+    local bruteOffsets = {0, 58, -58, 86, -86, 35, -35}
+    local bruteOffsetIds = {"brute1", "brute2", "brute3", "brute4", "brute5", "brute6", "brute7"}
+    local extraOffsets = {58, -58, 86, -86, 35, -35}
+    local extraOffsetIds = {"offset58", "offset-58", "offset86", "offset-86", "offset35", "offset-35"}
+    local airOffsetIds = {"air58", "air-58", "air86", "air-86", "air35", "air-35"}
+    local autoStrategies = {
+        {name = "Adaptive", prior = 0.6},
+        {name = "Brute-force", prior = 0},
+        {name = "Animation", prior = 1},
+        {name = "Jitter", prior = 1.4}
+    }
+
+    local function isResolverMissReason(r)
+        r = r or ""
+        -- [autrophic 1.7] Penablox reports wrong-angle misses as "unknown" (the
+        -- console never shows "resolver"), so the resolver never learned from
+        -- them. Count unknown / empty reasons as resolver misses.
+        if ((r == "unknown") or (r == "") or (r == "none") or (r == "?")) then
+            return Options.unknownAsResolver ~= false
+        end
+        return (r == "resolver") or (r == "desync") or (r == "aa") or (r:find("resolv", 1, true) ~= nil)
+    end
+
+    -- [autrophic 2.5] idea from dreamclub: "stock" = let the game's own
+    -- resolver shoot (no forced body yaw). Forced vs stock is scored per
+    -- player + stance from real hits / misses (decays in ~5 s), so against
+    -- static or no AA, where the game resolver is already right, after two
+    -- forced misses the stock resolver gets its turn and keeps it while it hits.
+    local STOCK_DECAY = 5.5
+    local function evAt(ev, now)
+        return (ev and (ev.value * math.exp(-(now - ev.time) / STOCK_DECAY))) or 0
+    end
+    local function useStockFor(state, ctx, now)
+        if not Options.stockHybrid then
+            return false
+        end
+        local e = ctx.stockEv or {}
+        local f = 0.75 + evAt(e.forced, now) + (((state.useStock == false) and 0.1) or 0)
+        local s = 0.30 + evAt(e.stock, now) + ((state.useStock and 0.1) or 0)
+        return s > f
+    end
+    local function stockLearn(ctx, usedStock, hit, head, now)
+        ctx.stockEv = ctx.stockEv or {}
+        local k = (usedStock and "stock") or "forced"
+        local change = (hit and ((head and 0.6) or 0.18)) or -0.42
+        ctx.stockEv[k] = {value = math.clamp(evAt(ctx.stockEv[k], now) + change, -1.5, 1.5), time = now}
+        -- two misses in a row with one side -> switch: forget the other side's
+        -- old penalty and drop this side's old credit
+        if hit then
+            ctx.missRun = 0
+        else
+            ctx.missRun = (((ctx.missRunMode == k) and ctx.missRun) or 0) + 1
+            ctx.missRunMode = k
+            if (ctx.missRun >= 2) then
+                local other = (usedStock and "forced") or "stock"
+                ctx.stockEv[other] = nil
+                ctx.stockEv[k] = {value = math.max(-1.5, math.min(evAt(ctx.stockEv[k], now), 0) - 0.42), time = now}
+                ctx.missRun = 0
+            end
+        end
+    end
+
+    -- [3.1] extra signals from the game API (all optional)
+    -- [3.3] damage learned from your own hits (per weapon), for smart double tap
+    local dmgStats = {}
+    local function weaponKeyNow()
+        if ((type(weapon) == "table") and (type(weapon.get_active) == "function")) then
+            local ok, w = Cache.getWeapon()
+            if (ok and (type(w) == "table")) then
+                return tostring(w.name or w.id or "?")
+            end
+        end
+        return "?"
+    end
+    local function learnDamage(hitbox, dmg, hpLeft)
+        if (not finite(dmg) or (dmg <= 0) or (dmg > 150)) then
+            return -- kill shots are often reported as overkill (255)
+        end
+        if (finite(hpLeft) and (hpLeft <= 0)) then
+            return -- the shot killed: damage is capped by the remaining HP
+        end
+        local hb = string.lower(tostring(hitbox or ""))
+        local part = ((hb == "head") and "head") or "body"
+        local wk = weaponKeyNow()
+        local rec = dmgStats[wk]
+        if not rec then
+            rec = {}
+            dmgStats[wk] = rec
+        end
+        rec[part] = (rec[part] and ((rec[part] * 0.7) + (dmg * 0.3))) or dmg
+    end
+    Resolver.damageInfo = function()
+        local rec = dmgStats[weaponKeyNow()]
+        return rec and rec.body, rec and rec.head
+    end
+
+    local function apiBool(fnName, player)
+        if ((type(entity) == "table") and (type(entity[fnName]) == "function")) then
+            local ok, v = pcall(entity[fnName], player)
+            if ok then
+                return v == true
+            end
+        end
+        return false
+    end
+
+    local function apiNumber(fnName, player)
+        if ((type(entity) == "table") and (type(entity[fnName]) == "function")) then
+            local ok, v = pcall(entity[fnName], player)
+            if (ok and finite(v)) then
+                return v
+            end
+        end
+        return nil
+    end
+
+    local function readDesyncSignal(player, info, anim, yaw, lby, cachedTwist)
+        local signed = nil
+        if (anim and finite(anim.desync) and (math.abs(anim.desync) >= 5)) then
+            signed = anim.desync
+        elseif (finite(info.desync_delta) and (math.abs(info.desync_delta) >= 5)) then
+            signed = info.desync_delta
+        end
+        if not signed then
+            local dsy = apiNumber("get_desync", player)
+            if (dsy and (math.abs(dsy) >= 5) and (math.abs(dsy) <= 120)) then
+                signed = dsy
+            end
+        end
+        -- [rage 1.2 / AR 2.0] reuse the twist already read this tick
+        if (not signed and finite(cachedTwist) and (math.abs(cachedTwist) >= 5)) then
+            signed = cachedTwist
+        elseif (not signed and (cachedTwist == nil) and (type(entity.get_player_twist_deg) == "function")) then
+            local okT, tw = pcall(entity.get_player_twist_deg, player)
+            if (okT and finite(tw) and (math.abs(tw) >= 5)) then
+                signed = tw
+            end
+        end
+        if not signed then
+            local diff = wrap(yaw - lby)
+            if (math.abs(diff) >= 8) then
+                signed = diff
+            end
+        end
+        if signed then
+            local mag = math.clamp(math.abs(signed), 15, 86)
+            return ((signed >= 0) and mag) or -mag, mag, true
+        end
+        local fallbackMag = (finite(info.desync_delta) and math.clamp(math.abs(info.desync_delta), 25, 86)) or 58
+        return fallbackMag, fallbackMag, false
+    end
+
+    local states, shots, owners, names = {}, {}, {}, {}
+    local playerIdCache, playerIdCacheCount = {}, 0
+    local pairIdCache = {}
+    local activeMode, lastUpdateTick = nil, nil
+    local zeroSeq, nextSlotIndex = 0, 0
+    local savedBuiltinBaim = nil
+    local lastLocalTeam, teamInit = nil, false
+    local lastDtChargedAt = nil
+    local mpRestoreGlobal -- forward declaration (fix: was called before being defined -> nil call error)
+
+    local function dtActive()
+        return (Options.dtHold == true) and ((Options.mode == "Auto") or (Options.mode == "Adaptive") or (Options.mode == "Debug"))
+    end
+
+    local function readUserId(player)
+        return player.UserId
+    end
+
+    local function pairId(yId, pId)
+        local row = pairIdCache[yId]
+        if not row then
+            row = {}
+            pairIdCache[yId] = row
+        end
+        local id = row[pId]
+        if not id then
+            id = yId .. ":" .. pId
+            row[pId] = id
+        end
+        return id
+    end
+
+    local function playerKey(player)
+        if (player == nil) then
+            return nil
+        end
+        local kind = type(player)
+        if ((kind ~= "table") and (kind ~= "userdata")) then
+            return nil
+        end
+        local cached = playerIdCache[player]
+        if (cached ~= nil) then
+            return ((cached ~= false) and cached) or nil
+        end
+        local ok, id = pcall(readUserId, player)
+        if (ok and finite(id) and (id > 0) and ((id % 1) == 0)) then
+            if (playerIdCacheCount >= 64) then
+                playerIdCache, playerIdCacheCount = {}, 0
+            end
+            local key = "user:" .. tostring(id)
+            playerIdCache[player] = key
+            playerIdCacheCount = playerIdCacheCount + 1
+            return key
+        end
+        return nil
+    end
+
+    local function slotKey(value)
+        if (finite(value) and (value >= 0) and ((value % 1) == 0)) then
+            return "slot:" .. tostring(value)
+        end
+        if ((type(value) == "string") and value:match("^%d+$")) then
+            return "slot:" .. value
+        end
+        return nil
+    end
+
+    local function shotKey(value)
+        if (finite(value) and ((value % 1) == 0)) then
+            return "shot:" .. tostring(value)
+        end
+        if ((type(value) == "string") and (value ~= "")) then
+            return "shot:" .. value
+        end
+        return nil
+    end
+
+    local function traceLine(value)
+        local log = Resolver.trace
+        log[#log + 1] = value
+        if (#log > 10) then
+            table.remove(log, 1)
+        end
+        if Options.debug then
+            print("[fatality.cat trace] " .. value)
+        end
+    end
+
+    local nextBaimSyncAt = 0
+    local function syncBuiltinBaim(active)
+        if ((type(rage.get_resolver_baim_after_misses) ~= "function") or (type(rage.set_resolver_baim_after_misses) ~= "function")) then
+            return
+        end
+        if (active and Options.disableBuiltinBaim) then
+            local t = nowSafe()
+            if (savedBuiltinBaim == nil) then
+                local ok, cur = pcall(rage.get_resolver_baim_after_misses)
+                savedBuiltinBaim = (ok and finite(cur) and cur) or 2
+                nextBaimSyncAt = 0
+            end
+            if (t >= nextBaimSyncAt) then
+                nextBaimSyncAt = t + 1
+                local okCur, curVal = pcall(rage.get_resolver_baim_after_misses)
+                if (okCur and (curVal ~= 0)) then
+                    pcall(rage.set_resolver_baim_after_misses, 0)
+                end
+            end
+        elseif (savedBuiltinBaim ~= nil) then
+            pcall(rage.set_resolver_baim_after_misses, savedBuiltinBaim)
+            savedBuiltinBaim = nil
+            nextBaimSyncAt = 0
+        end
+    end
+
+    local function restore(state)
+        if not state.saved then
+            return
+        end
+        for i, key in ipairs(keys) do
+            local saved = state.saved[key]
+            if (saved == nil) then
+                saved = neutral[i]
+            end
+            if ((key == "Override hitboxes") and (saved == nil)) then
+                local okClear = pcall(plist.set, state.player, key, nil)
+                if not okClear then
+                    pcall(plist.set, state.player, key, MP_FULL)
+                end
+            else
+                pcall(plist.set, state.player, key, saved)
+            end
+        end
+        state.saved, state.applied = nil, nil
+        state.mpLevel, state.mpName = nil, nil
+    end
+
+    local function disconnectConn(conn)
+        conn:Disconnect()
+    end
+
+    Resolver.clear = function()
+        for _, state in pairs(states) do
+            restore(state)
+            for _, conn in ipairs(state.connections or {}) do
+                pcall(disconnectConn, conn)
+            end
+        end
+        states, shots, owners, names = {}, {}, {}, {}
+        playerIdCache, playerIdCacheCount = {}, 0
+        Resolver.dt.groups = {}
+        lastUpdateTick = nil
+    end
+
+    Resolver.stop = function()
+        if Resolver.memSave then
+            pcall(Resolver.memSave, true)
+        end
+        syncBuiltinBaim(false)
+        Resolver.clear()
+        mpRestoreGlobal()
+    end
+
+    Resolver.setEnabled = function(value)
+        Options.enabled = value == true
+        if not Options.enabled then
+            syncBuiltinBaim(false)
+            Resolver.clear()
+            mpRestoreGlobal()
+        end
+    end
+
+    Resolver.setMode = function(value)
+        value = resolverMode(value)
+        Options.mode = value
+        Options.debug = value == "Debug"
+        Resolver.clear()
+        activeMode = value
+        print("[fatality.cat MODE] " .. value)
+    end
+
+    local function newState(player)
+        local key = playerKey(player)
+        assert(key, "Enemy Player has no usable identity")
+        nextSlotIndex = nextSlotIndex + 1
+        local state = {
+            key = key,
+            player = player,
+            character = player.Character,
+            history = {},
+            contexts = {},
+            consecutive = 0,
+            lastTick = -1,
+            phase = "collecting",
+            life = 0,
+            connections = {},
+            slotIndex = nextSlotIndex,
+            yawScratch = {},
+            pitchScratch = {},
+            medianScratch = {},
+            medianDirty = true,
+            calmTicks = 0,
+            noAa = false,
+            defUntilTick = 0,
+            lastBigDelta = nil,
+            lastBigTick = 0,
+            stableChoice = nil,
+            stableRevision = nil,
+            stableContext = nil
+        }
+        states[key] = state
+        local ok, signal = pcall(function() return player.CharacterAdded end)
+        if (ok and signal) then
+            local connected, conn = pcall(function()
+                return signal:Connect(function(character)
+                    if (not alive or (states[key] ~= state)) then
+                        return
+                    end
+                    restore(state)
+                    state.life, state.character = state.life + 1, character
+                    state.history, state.choice, state.dtLock = {}, nil, nil
+                    state.candidateCache, state.staticSamples, state.medianDirty = nil, 0, true
+                    state.lastRawYaw, state.lastRawPitch, state.lastRevision = nil, nil, nil
+                    state.consecutive, state.lastTick = 0, -1
+                    state.calmTicks, state.noAa, state.defUntilTick = 0, false, 0
+                    state.stableChoice, state.stableRevision, state.stableContext = nil, nil, nil
+                    state.hp, state.hpTime = nil, nil
+                end)
+            end)
+            if (connected and conn) then
+                state.lifecycle = true
+                state.connections[#state.connections + 1] = conn
+            end
+        end
+        return state
+    end
+
+    local function isSlowWalking(state)
+        local tick = globals.tickcount()
+        if (state.slowTick ~= tick) then
+            state.slowTick = tick
+            state.slowVal = apiBool("is_slow_walking", state.player)
+        end
+        return state.slowVal
+    end
+
+    -- [3.3] persistent per-player memory: the side that hit the head is saved per
+    -- player (UserId) and movement state, and tried first in later rounds.
+    local MEM_KEY = "penablox.custom.mem." .. tostring(localPlayer.UserId)
+    local MEM_MAX = 200
+    local mem = {stamp = 0, users = {}}
+    local memDirty, memNextSave = false, 0
+
+    local function memLoad()
+        if ((type(database) ~= "table") or (type(database.read) ~= "function")) then
+            return
+        end
+        local ok, raw = pcall(database.read, MEM_KEY)
+        if (not ok or (type(raw) ~= "table") or (type(raw.users) ~= "table")) then
+            return
+        end
+        local count = 0
+        for key, u in pairs(raw.users) do
+            if ((type(key) == "string") and (type(u) == "table") and (type(u.ctx) == "table") and (count < MEM_MAX)) then
+                local clean = {stamp = (finite(u.stamp) and u.stamp) or 0, ctx = {}}
+                for cname, rec in pairs(u.ctx) do
+                    if ((type(cname) == "string") and (type(rec) == "table") and finite(rec.o)) then
+                        clean.ctx[cname] = {o = rec.o, p = (finite(rec.p) and rec.p) or nil, n = (finite(rec.n) and rec.n) or 1}
+                    end
+                end
+                mem.users[key] = clean
+                mem.stamp = math.max(mem.stamp, clean.stamp)
+                count = count + 1
+            end
+        end
+    end
+    pcall(memLoad)
+
+    local function memSave(force)
+        if (not memDirty and not force) then
+            return
+        end
+        local t = nowSafe()
+        if (not force and (t < memNextSave)) then
+            return
+        end
+        memNextSave = t + 30
+        if ((type(database) == "table") and (type(database.write) == "function")) then
+            pcall(database.write, MEM_KEY, clone(mem))
+            if (type(database.flush) == "function") then
+                pcall(database.flush)
+            end
+        end
+        memDirty = false
+    end
+
+    local function memGet(key, cname)
+        local u = key and mem.users[key]
+        return u and u.ctx[cname] or nil
+    end
+
+    local function memPut(key, cname, offset, pitch)
+        if (not key or not cname or not finite(offset)) then
+            return
+        end
+        local u = mem.users[key]
+        if not u then
+            local count, oldestKey, oldestStamp = 0, nil, math.huge
+            for k, v in pairs(mem.users) do
+                count = count + 1
+                if (v.stamp < oldestStamp) then
+                    oldestKey, oldestStamp = k, v.stamp
+                end
+            end
+            if ((count >= MEM_MAX) and oldestKey) then
+                mem.users[oldestKey] = nil
+            end
+            u = {stamp = 0, ctx = {}}
+            mem.users[key] = u
+        end
+        mem.stamp = mem.stamp + 1
+        u.stamp = mem.stamp
+        local prev = u.ctx[cname]
+        local n = ((prev and (math.abs(wrap(prev.o - offset)) < 14)) and math.min(9, prev.n + 1)) or 1
+        u.ctx[cname] = {o = offset, p = (finite(pitch) and pitch) or nil, n = n}
+        memDirty = true
+    end
+
+    local function memForget(key, cname, offset)
+        local rec = memGet(key, cname)
+        if (rec and ((offset == nil) or (math.abs(wrap(rec.o - offset)) < 14))) then
+            rec.n = rec.n - 1
+            if (rec.n <= 0) then
+                mem.users[key].ctx[cname] = nil
+            end
+            memDirty = true
+        end
+    end
+
+    Resolver.memCount = function()
+        local n = 0
+        for _ in pairs(mem.users) do
+            n = n + 1
+        end
+        return n
+    end
+    Resolver.memClear = function()
+        mem = {stamp = 0, users = {}}
+        memSave(true)
+    end
+    Resolver.memSave = function(force)
+        memSave(force)
+    end
+    Resolver.memGet = memGet
+
+    local function context(state, info)
+        local name = (info.is_in_air and "air") or (info.is_crouching and "duck") or (isSlowWalking(state) and "slow") or (finite(info.speed) and (info.speed > 2) and "move") or "stand"
+        if not state.contexts[name] then
+            state.contexts[name] = {
+                scores = {},
+                rejected = {},
+                winner = nil,
+                stage = 1,
+                misses = 0,
+                revision = 0,
+                failedAngles = {},
+                decayTime = nowSafe(),
+                name = name,
+                uid = state.key
+            }
+        end
+        return state.contexts[name], name
+    end
+
+    local function medianPitch(state)
+        if (not state.medianDirty and (state.cachedMedian ~= nil)) then
+            return state.cachedMedian
+        end
+        local history = state.history
+        local values = state.medianScratch
+        local n = 0
+        for i = math.max(1, #history - 6), #history do
+            n = n + 1
+            values[n] = history[i].pitch
+        end
+        for i = n + 1, #values do
+            values[i] = nil
+        end
+        if (n == 0) then
+            state.cachedMedian, state.medianDirty = 0, false
+            return 0
+        end
+        table.sort(values)
+        local result = (((n % 2) == 1) and values[(n + 1) / 2]) or ((values[n / 2] + values[(n / 2) + 1]) * 0.5)
+        state.cachedMedian, state.medianDirty = result, false
+        return result
+    end
+
+    local function motion(history)
+        local hLen = #history
+        local startIdx = math.max(1, hLen - 9)
+        local sx, sy, flips, changes, lastSign, pmin, pmax = 0, 0, 0, 0, 0, 89, -89
+        local stepSum, absStepSum, maxAbsDelta, stepCount, lastDelta = 0, 0, 0, 0, 0
+
+        for i = startIdx, hLen do
+            local rec = history[i]
+            local w = (i - startIdx) + 1
+            sx = sx + ((rec.yawCos or math.cos(math.rad(rec.yaw))) * w)
+            sy = sy + ((rec.yawSin or math.sin(math.rad(rec.yaw))) * w)
+            pmin, pmax = math.min(pmin, rec.pitch), math.max(pmax, rec.pitch)
+            if (i > startIdx) then
+                local delta = wrap(rec.yaw - history[i - 1].yaw)
+                local ad = math.abs(delta)
+                if (ad >= 14) then
+                    local sign = ((delta > 0) and 1) or -1
+                    if ((lastSign ~= 0) and (sign ~= lastSign)) then
+                        flips = flips + 1
+                    end
+                    lastSign, changes, lastDelta = sign, changes + 1, delta
+                    if (ad > maxAbsDelta) then
+                        maxAbsDelta = ad
+                    end
+                    stepSum, absStepSum, stepCount = stepSum + delta, absStepSum + ad, stepCount + 1
+                end
+            end
+        end
+
+        local center
+        if (((sx * sx) + (sy * sy)) > 0.01) then
+            center = math.deg(math.atan2(sy, sx))
+        end
+        local jitter = (flips >= 2) and (changes >= 3)
+        local spin = not jitter and (flips == 0) and (stepCount >= 3) and (math.abs(stepSum / stepCount) >= 15)
+        local avgStep = ((stepCount > 0) and (stepSum / stepCount)) or 0
+        -- [rage 1.2 / AR 2.0] amplitude estimate that also handles uneven (3-way) jitter
+        local halfAmp = 0
+        if (jitter and (stepCount > 0)) then
+            local meanAbs = absStepSum / stepCount
+            if (maxAbsDelta > (meanAbs * 1.25)) then
+                halfAmp = math.min(90, (meanAbs + maxAbsDelta) * 0.25)
+            else
+                halfAmp = math.min(90, meanAbs * 0.5)
+            end
+        end
+        return jitter, center, (pmax - pmin) > 65, spin, avgStep, halfAmp, lastDelta
+    end
+
+    local function autoFeedback(ctx, strategy, hit)
+        local auto = ctx.auto
+        if not auto then
+            return
+        end
+        local rec = auto.results[strategy] or {score = 0, hits = 0, misses = 0}
+        auto.results[strategy] = rec
+        rec.score = math.clamp(rec.score + ((hit and 1) or -1.25), -4, 4)
+        if hit then
+            rec.hits = rec.hits + 1
+        else
+            rec.misses = rec.misses + 1
+        end
+        if (auto.selected == strategy) then
+            auto.streak = (hit and 0) or (auto.streak + 1)
+        end
+    end
+
+    -- [2.1] remember last resolver miss so the opposite side gets tried next
+    local function noteMiss(ctx, offset, ts)
+        if (finite(offset) and (math.abs(offset) >= 15)) then
+            ctx.lastMiss = {offset = offset, time = ts}
+        end
+        if Options.persistMemory then
+            memForget(ctx.uid, ctx.name, offset)
+        end
+    end
+
+    -- [2.1] remember a confirmed head-hit side per player (shared between movement contexts)
+    local function noteWin(state, ctx, offset, ts, isAir)
+        ctx.lastMiss = nil
+        if finite(offset) then
+            state.sideWin = {offset = offset, time = ts, air = isAir == true}
+            if Options.persistMemory then
+                memPut(state.key, ctx.name, offset, ctx.winner and ctx.winner.pitch)
+            end
+        end
+    end
+
+    local function closeDT(group, reason)
+        if group.closed then
+            return
+        end
+        group.closed = true
+        Resolver.dt.groups[group.serial] = nil
+        if (group.state.dtLock == group) then
+            group.state.dtLock = nil
+        end
+        for id, shot in pairs(group.members) do
+            if (shots[id] == shot) then
+                shots[id] = nil
+            end
+        end
+        Resolver.dt.last = string.format("series=%d shots=%d results=%d %s", group.serial, group.sent, #group.results, reason)
+        traceLine("DT " .. Resolver.dt.last)
+    end
+
+    local function finishDT(group)
+        if group.closed then
+            return false
+        end
+        local state = group.state
+        local ctx = state.contexts[group.context]
+        if (not dtActive() or (states[state.key] ~= state) or (state.life ~= group.life) or (not state.lifecycle and (state.player.Character ~= group.character)) or not ctx or (ctx.revision ~= group.revision)) then
+            Resolver.dt.stale = Resolver.dt.stale + 1
+            closeDT(group, "stale; no training")
+            return false
+        end
+        local ts = nowSafe()
+        if (#group.results < group.sent) then
+            if (ts >= group.deadline) then
+                Resolver.dt.expired = Resolver.dt.expired + 1
+                closeDT(group, "expired")
+            end
+            return false
+        end
+        if ((group.sent < (group.expectedShots or 2)) and (ts < group.lockUntil)) then
+            return false
+        end
+
+        local hits, misses, ignored, head, failed = 0, 0, 0, nil, nil
+        for _, res in ipairs(group.results) do
+            local rr = ((type(res.reason) == "string") and string.lower(trimStr(res.reason))) or ""
+            if res.hit then
+                hits = hits + 1
+                if (res.hitbox == "head") then
+                    head = res.shot
+                end
+            elseif isResolverMissReason(rr) then
+                misses = misses + 1
+                if (not failed or (res.hitbox ~= "head")) then
+                    failed = res
+                end
+            else
+                ignored = ignored + 1
+            end
+        end
+
+        Resolver.hits, Resolver.misses, Resolver.ignored = Resolver.hits + hits, Resolver.misses + misses, Resolver.ignored + ignored
+
+        if (hits > 0) then
+            state.consecutive, ctx.misses = 0, 0
+            ctx.revision = ctx.revision + 1
+            if head then
+                autoFeedback(ctx, head.strategy, true)
+                ctx.scores[head.id] = math.min(6, (ctx.scores[head.id] or 0) + 2.5)
+                ctx.rejected[head.id] = nil
+                ctx.winner = {offset = head.offset, pitch = head.pitch, time = ts}
+                noteWin(state, ctx, head.offset, ts, group.context == "air")
+                for i = #ctx.failedAngles, 1, -1 do
+                    local f = ctx.failedAngles[i]
+                    local samePitch = f.body or ((f.pitch == nil) and (head.pitch == nil)) or ((f.pitch ~= nil) and (head.pitch ~= nil) and (math.abs(f.pitch - head.pitch) < 12))
+                    if ((math.abs(wrap(f.offset - head.offset)) < 14) and samePitch) then
+                        table.remove(ctx.failedAngles, i)
+                    end
+                end
+            end
+        elseif failed then
+            state.consecutive, ctx.misses = state.consecutive + 1, ctx.misses + 1
+            state.defUntilTick = 0
+            if ((ctx.misses % Options.cycleAfter) == 0) then
+                local shot = failed.shot
+                local rejectFor = math.clamp(Options.memory * 0.4, 4, 8)
+                ctx.revision = ctx.revision + 1
+                noteMiss(ctx, shot.offset, ts)
+                autoFeedback(ctx, shot.strategy, false)
+                ctx.failedAngles[#ctx.failedAngles + 1] = {
+                    offset = shot.offset,
+                    pitch = shot.pitch,
+                    body = (failed.hitbox ~= nil) and (failed.hitbox ~= "head"),
+                    expires = ts + rejectFor
+                }
+                if (#ctx.failedAngles > 32) then
+                    table.remove(ctx.failedAngles, 1)
+                end
+                ctx.scores[shot.id] = math.max(-12, (ctx.scores[shot.id] or 0) - 3)
+                ctx.rejected[shot.id], ctx.winner = ts + rejectFor, nil
+                if (shot.strategy == "Brute-force") then
+                    ctx.stage = (ctx.stage % #bruteOffsets) + 1
+                end
+            end
+        end
+
+        Resolver.dt.completed = Resolver.dt.completed + 1
+        closeDT(group, string.format("hit=%d resolver=%d ignored=%d", hits, misses, ignored))
+        return true
+    end
+
+    local function trackDT(shot, id, choice)
+        local ts, state = nowSafe(), shot.state
+        local weaponKey = "unavailable"
+        if ((type(weapon) == "table") and (type(weapon.get_active) == "function")) then
+            local ok, active = Cache.getWeapon()
+            if (ok and (type(active) == "table")) then
+                weaponKey = tostring(active.id or active.name or "unavailable")
+            end
+        end
+        local wLow = string.lower(weaponKey)
+        local singleShot = (wLow:find("ssg", 1, true) ~= nil) or (wLow:find("awp", 1, true) ~= nil) or (wLow:find("scout", 1, true) ~= nil)
+        local hasDtApi = (type(rage) == "table") and (type(rage.is_double_tap_charged) == "function")
+        local dtRecent = not hasDtApi or ((lastDtChargedAt ~= nil) and ((ts - lastDtChargedAt) <= 0.25))
+        local expectedShots = ((singleShot or not dtRecent) and 1) or 2
+        local group = state.dtLock
+
+        if (not group or group.closed or (group.sent >= (group.expectedShots or 2)) or (ts >= group.lockUntil) or (group.context ~= shot.context) or (group.revision ~= shot.revision) or (group.life ~= state.life) or (group.weapon ~= weaponKey) or (group.pitchMode ~= Options.pitch)) then
+            local count, oldest = 0, nil
+            for _, pending in pairs(Resolver.dt.groups) do
+                count = count + 1
+                if (not oldest or (pending.started < oldest.started)) then
+                    oldest = pending
+                end
+            end
+            if (count >= 128) then
+                Resolver.dt.expired = Resolver.dt.expired + 1
+                closeDT(oldest, "cap")
+            end
+            Resolver.dt.sequence = Resolver.dt.sequence + 1
+            group = {
+                serial = Resolver.dt.sequence,
+                state = state,
+                life = state.life,
+                character = state.character,
+                context = shot.context,
+                revision = shot.revision,
+                choice = clone(choice),
+                pitchMode = Options.pitch,
+                weapon = weaponKey,
+                started = ts,
+                expectedShots = expectedShots,
+                lockUntil = ((expectedShots > 1) and (ts + (Options.dtWindowMs / 1000))) or ts,
+                deadline = ts + 2,
+                sent = 0,
+                members = {},
+                results = {}
+            }
+            Resolver.dt.groups[group.serial] = group
+            state.dtLock = group
+        end
+
+        group.sent = group.sent + 1
+        group.members[id], shot.dtGroup = shot, group
+        traceLine(string.format("DT series=%d fire=%d/%d yaw=%.1f", group.serial, group.sent, group.expectedShots or 2, shot.yaw))
+    end
+
+    local function stableJitter(ctx, detected, center)
+        local ts = nowSafe()
+        local sig = ctx.jitterSignal
+        if not sig then
+            sig = {count = 0, lastSeen = -1000000000, center = nil}
+            ctx.jitterSignal = sig
+        end
+        if (detected and center) then
+            sig.count = math.min(8, sig.count + 1)
+            sig.lastSeen, sig.center = ts, center
+        elseif ((ts - sig.lastSeen) > 0.15) then
+            sig.count, sig.center = 0, nil
+        end
+        return (sig.count >= 2) and (sig.center ~= nil), sig.center
+    end
+
+    local function autoStrategy(state, ctx, name, jitter, anim)
+        local ts = nowSafe()
+        local auto = ctx.auto
+        if not auto then
+            auto = {selected = nil, holdUntil = 0, streak = 0, decayTime = ts, results = {}}
+            ctx.auto = auto
+        end
+        if ((ts - auto.decayTime) >= 1) then
+            local factor = 2 ^ (-(ts - auto.decayTime) / Options.memory)
+            for _, rec in pairs(auto.results) do
+                rec.score = rec.score * factor
+            end
+            auto.decayTime = ts
+        end
+        local hasAnim = anim and finite(anim.goal_feet_yaw)
+        local bestName, bestScore = "Adaptive", -math.huge
+        for _, item in ipairs(autoStrategies) do
+            local sName = item.name
+            local usable = (sName == "Adaptive") or (sName == "Brute-force") or ((sName == "Animation") and hasAnim) or ((sName == "Jitter") and jitter)
+            if usable then
+                local rec = auto.results[sName]
+                local score = item.prior + ((rec and rec.score) or 0)
+                if ((sName == "Brute-force") and (ctx.misses >= 2)) then
+                    score = score + 1.5
+                end
+                if (sName == auto.selected) then
+                    score = score + 0.35
+                end
+                if (score > bestScore) then
+                    bestName, bestScore = sName, score
+                end
+            end
+        end
+        if (auto.selected and (ts < auto.holdUntil) and (auto.streak < 2)) then
+            local keep = (auto.selected == "Adaptive") or (auto.selected == "Brute-force") or ((auto.selected == "Animation") and hasAnim) or ((auto.selected == "Jitter") and jitter)
+            if keep then
+                return auto.selected
+            end
+        end
+        if (auto.selected ~= bestName) then
+            auto.selected, auto.streak, auto.holdUntil = bestName, 0, ts + 0.6
+        end
+        return auto.selected
+    end
+
+    -- [autrophic 1.9] one angle sample into the history (cheap, done every tick)
+    local function recordSample(state, ctx, historyContext, wrappedYaw, samplePitch, currentTick, ts, inDef)
+        if inDef then
+            state.lastRawYaw, state.lastRawPitch = wrappedYaw, samplePitch
+            return
+        end
+        if ((state.historyContext ~= historyContext) or (state.sampleTime and ((ts - state.sampleTime) > 0.5))) then
+            state.history = {}
+            state.staticSamples, state.candidateCache, state.medianDirty = 0, nil, true
+        end
+        state.historyContext, state.sampleTime = historyContext, ts
+        state.lastRawYaw, state.lastRawPitch, state.lastRevision = wrappedYaw, samplePitch, ctx.revision
+        if ((state.lastTick ~= currentTick) or (#state.history == 0)) then
+            local prev = state.history[#state.history]
+            state.staticSamples = (prev and (prev.yaw == wrappedYaw) and (prev.pitch == samplePitch) and math.min(16, (state.staticSamples or 0) + 1)) or 1
+            local rec = ((#state.history >= 16) and table.remove(state.history, 1)) or {}
+            rec.yaw, rec.pitch = wrappedYaw, samplePitch
+            if (prev and (prev.yaw == wrappedYaw)) then
+                rec.yawCos, rec.yawSin = prev.yawCos, prev.yawSin
+            else
+                rec.yawCos, rec.yawSin = math.cos(math.rad(wrappedYaw)), math.sin(math.rad(wrappedYaw))
+            end
+            state.history[#state.history + 1] = rec
+            state.medianDirty = true
+        end
+    end
+
+    local function candidates(state, info, yaw, pitch, lby, curTick, cachedTwist)
+        local ctx, name = context(state, info)
+        local elapsed = nowSafe()
+        local isAir = name == "air"
+        local remembered = (Options.persistMemory and memGet(state.key, name)) or nil
+        local anchorYaw = (isAir and yaw) or lby
+
+        if dtActive() then
+            local group = state.dtLock
+            if (group and not group.closed and (elapsed < group.lockUntil) and (group.life == state.life) and (group.context == name) and (group.revision == ctx.revision) and (group.pitchMode == Options.pitch)) then
+                local jitter, _, pitchJitter, spin = motion(state.history)
+                state.phase = (jitter and "jitter") or (spin and "spin") or (pitchJitter and "pitch") or "tracking"
+                state.strategy = group.choice.strategy
+                return group.choice
+            end
+            state.dtLock = nil
+        end
+
+        if (Options.defensiveHold and (curTick < (state.defUntilTick or 0)) and state.stableChoice and (state.stableRevision == ctx.revision) and (state.stableContext == name)) then
+            state.phase = "defensive"
+            state.strategy = state.stableChoice.strategy
+            return state.stableChoice
+        end
+
+        local anim
+        if (((Options.mode == "Auto") or (Options.mode == "Debug")) and (type(entity.get_anim_state) == "function")) then
+            local okA, a = pcall(entity.get_anim_state, state.player)
+            if (okA and (type(a) == "table")) then
+                anim = a
+            end
+        end
+
+        local cache = state.candidateCache
+        if (((state.staticSamples or 0) >= 16) and cache and (elapsed < cache.expires) and (cache.ctx == ctx) and (cache.revision == ctx.revision) and (cache.stage == ctx.stage) and (cache.mode == Options.mode) and (cache.pitchMode == Options.pitch) and (cache.memory == Options.memory) and (cache.yaw == yaw) and (cache.pitch == pitch) and (cache.lby == lby) and (cache.delta == info.desync_delta) and (cache.feet == (anim and anim.goal_feet_yaw)) and (cache.torso == (anim and anim.torso_yaw)) and (cache.animDesync == (anim and anim.desync)) and (cache.noAa == state.noAa) and (cache.fakePitch == Options.fakePitch) and state.choice and (state.choice.id == cache.choice.id)) then
+            Resolver.performance.cached = Resolver.performance.cached + 1
+            state.strategy, state.phase = cache.choice.strategy, cache.phase
+            return cache.choice
+        end
+
+        Resolver.performance.evaluations = Resolver.performance.evaluations + 1
+        local jitter, center, pitchJitter, spin, avgStep, halfAmp, lastDelta = motion(state.history)
+        local signedDelta, absDelta, hasSign = readDesyncSignal(state.player, info, anim, yaw, lby, cachedTwist)
+        local hasAaSignal = (math.abs(wrap(yaw - lby)) >= 10) or (hasSign and (absDelta >= 12)) or jitter or spin or pitchJitter or (ctx.misses > 0)
+        local visualFakePitch = (math.abs(pitch) <= 78) and not state.noAa and hasAaSignal
+        local suspectFakePitch = Options.fakePitch and (Options.pitch == "Auto") and (visualFakePitch or pitchJitter or (ctx.misses >= 2))
+        state.phase = (jitter and "jitter") or (spin and "spin") or ((pitchJitter or (visualFakePitch and (ctx.misses > 0))) and "pitch") or "tracking"
+
+        local yaws, pitches = state.yawScratch, state.pitchScratch
+        local yawCount, pitchCount = 0, 0
+
+        local function addYaw(id, angle, prior)
+            angle = wrap(angle)
+            for i = 1, yawCount do
+                if (math.abs(wrap(yaws[i].angle - angle)) < 3) then
+                    return
+                end
+            end
+            yawCount = yawCount + 1
+            local slot = yaws[yawCount]
+            if slot then
+                slot.id, slot.angle, slot.prior = id, angle, prior
+            else
+                yaws[yawCount] = {id = id, angle = angle, prior = prior}
+            end
+        end
+
+        if ((elapsed - ctx.decayTime) >= 1) then
+            local factor = 2 ^ (-(elapsed - ctx.decayTime) / Options.memory)
+            for id, score in pairs(ctx.scores) do
+                ctx.scores[id] = score * factor
+            end
+            ctx.decayTime = elapsed
+            if (ctx.winner and ((elapsed - (ctx.winner.time or 0)) > (Options.memory * 2))) then
+                ctx.winner = nil
+            end
+        end
+
+        local strategy = Options.mode
+        if ((strategy == "Auto") or (strategy == "Debug")) then
+            local stable, stableCenter = stableJitter(ctx, jitter, center)
+            strategy = autoStrategy(state, ctx, name, stable, anim)
+            if (strategy == "Jitter") then
+                center = stableCenter
+            end
+        end
+        state.strategy = strategy
+
+        if (Options.noAaDetect and state.noAa and (ctx.misses == 0)) then
+            addYaw("noaa", yaw, 4.5)
+            addYaw("feet", lby, 3.2)
+            state.strategy = "No-AA"
+        elseif (strategy == "Brute-force") then
+            addYaw(bruteOffsetIds[ctx.stage], anchorYaw + bruteOffsets[ctx.stage], 3)
+        else
+            if ctx.winner then
+                addYaw("learned", anchorYaw + ctx.winner.offset, 4.2)
+            end
+            -- [3.3] side remembered from earlier rounds for this player + state
+            if (remembered and finite(remembered.o)) then
+                addYaw("remembered", anchorYaw + remembered.o, 3.55 + math.min(0.45, (remembered.n or 1) * 0.05))
+            end
+            -- [2.1] after a resolver miss try the mirrored side first (most AAs just swap sides)
+            local lm = ctx.lastMiss
+            if (Options.flipOnMiss and lm and ((elapsed - lm.time) <= Options.memory)) then
+                addYaw("flip", anchorYaw - lm.offset, 3.9)
+            end
+            -- [2.1] reuse the side that hit in another movement state of the same player
+            local sw = state.sideWin
+            if (Options.sideMemory and not ctx.winner and sw and (sw.air == isAir) and ((elapsed - sw.time) <= (Options.memory * 2))) then
+                addYaw("side-mem", anchorYaw + sw.offset, 3.3)
+            end
+            -- [custom] jumping enemy: reuse the side learned on the ground (relative to feet yaw)
+            if (Options.sideMemory and isAir and not ctx.winner and sw and not sw.air and ((elapsed - sw.time) <= (Options.memory * 2))) then
+                addYaw("side-gnd", lby + sw.offset, 3.0)
+            end
+            if spin then
+                addYaw("spin-pred", yaw + avgStep, 3.65)
+            end
+            -- [rage 1.2 / AR 2.0] animation candidates always, stronger in Animation strategy
+            if (anim and finite(anim.goal_feet_yaw)) then
+                local animMode = strategy == "Animation"
+                addYaw("anim-feet", anim.goal_feet_yaw, (animMode and ((isAir and 2.9) or 3.55)) or ((isAir and 2.65) or 3.25))
+                if finite(anim.torso_yaw) then
+                    addYaw("anim-torso", anim.torso_yaw, (animMode and 2.55) or 2.35)
+                end
+            end
+            if (jitter and center) then
+                if ((halfAmp >= 28) and (lastDelta ~= 0)) then
+                    local nextSide = ((lastDelta > 0) and -halfAmp) or halfAmp
+                    addYaw("jit-pred", center + nextSide, ((strategy == "Jitter") and 3.75) or 2.95)
+                    addYaw("center", center, ((strategy == "Jitter") and 3.15) or 2.45)
+                    addYaw("jit-alt", center - nextSide, 2.25)
+                else
+                    addYaw("center", center, ((strategy == "Jitter") and 3.65) or 2.65)
+                end
+            end
+            -- [3.1] hint from the built-in resolver (if it exposes a yaw or a side)
+            if (type(rage.get_resolver_info) == "function") then
+                local okR, ri = pcall(rage.get_resolver_info, state.player)
+                if (okR and (type(ri) == "table")) then
+                    local ny = ri.yaw or ri.resolved_yaw or ri.angle or ri.body_yaw
+                    local side = ri.side or ri.desync or ri.offset
+                    if finite(ny) then
+                        addYaw("native", ny, 2.6)
+                    elseif (finite(side) and (side ~= 0) and (math.abs(side) <= 1.5)) then
+                        -- [rage 1.2 / AR 2.0] side is only a direction (-1 / 1): use the desync size
+                        addYaw("native", lby + (((side > 0) and 1) or -1) * absDelta, 2.8)
+                    elseif (finite(side) and (math.abs(side) <= 120)) then
+                        addYaw("native", lby + side, 2.5)
+                    end
+                end
+            end
+            addYaw("feet", lby, (isAir and 2.5) or 3.1)
+            local mirrorYaw = wrap(yaw + wrap(yaw - lby))
+            addYaw("mirror", mirrorYaw, (isAir and 2.75) or 2.65)
+            addYaw("delta-s", lby + signedDelta, (hasSign and 2.95) or 2.2)
+            addYaw("delta-o", lby - signedDelta, 2.35)
+            addYaw("yaw+d", yaw + signedDelta, (isAir and ((hasSign and 3.15) or 2.6)) or 1.95)
+            addYaw("yaw-d", yaw - signedDelta, (isAir and 2.65) or 1.85)
+            addYaw("visual", yaw, (isAir and 2.75) or 1.5)
+            local highBoost = (((absDelta >= 68) or isAir) and 0.45) or 0
+            for i = 1, #extraOffsets do
+                local off = extraOffsets[i]
+                local pVal = 1.3 + (((math.abs(off) >= 80) and highBoost) or 0)
+                addYaw(extraOffsetIds[i], lby + off, pVal)
+                if isAir then
+                    addYaw(airOffsetIds[i], yaw + off, pVal + 0.35)
+                end
+            end
+        end
+
+        local function addPitch(id, angle, prior)
+            if (angle ~= nil) then
+                for i = 1, pitchCount do
+                    local pAngle = pitches[i].angle
+                    if ((pAngle ~= nil) and (math.abs(pAngle - angle) < 4)) then
+                        return
+                    end
+                end
+            end
+            pitchCount = pitchCount + 1
+            local slot = pitches[pitchCount]
+            if slot then
+                slot.id, slot.angle, slot.prior = id, angle, prior
+            else
+                pitches[pitchCount] = {id = id, angle = angle, prior = prior}
+            end
+        end
+
+        if (Options.pitch == "Off") then
+            addPitch("off", nil, 0)
+        elseif (Options.pitch == "Raw") then
+            addPitch("raw", pitch, 1)
+        else
+            if (ctx.winner and (ctx.winner.pitch ~= nil)) then
+                addPitch("learned", ctx.winner.pitch, 2.5)
+            end
+            if (remembered and finite(remembered.p)) then
+                addPitch("remembered", remembered.p, 2.2)
+            end
+            if (suspectFakePitch and visualFakePitch and (math.abs(pitch) <= 72)) then
+                addPitch("fp-down", -89, 2.1)
+            end
+            addPitch("median", medianPitch(state), (pitchJitter and 1.9) or 1.5)
+            addPitch("raw", pitch, 1.2)
+            if suspectFakePitch then
+                addPitch("fp-down", -89, (visualFakePitch and 1.9) or 0.9)
+                addPitch("fp-up", 89, ((visualFakePitch or pitchJitter) and 1.35) or 0.25)
+                addPitch("fp-zero", 0, (visualFakePitch and 1) or 0.2)
+                if visualFakePitch then
+                    addPitch("fp-d70", -70, 0.85)
+                    addPitch("fp-u70", 70, 0.75)
+                    addPitch("fp-m20", clampPitch(pitch - 20), 0.7)
+                    addPitch("fp-p20", clampPitch(pitch + 20), 0.7)
+                end
+            end
+        end
+
+        local bestId, bestYaw, bestPitch, bestScore = nil, nil, nil, -math.huge
+        local failedAngles = ctx.failedAngles
+        for i = #failedAngles, 1, -1 do
+            if (failedAngles[i].expires <= elapsed) then
+                table.remove(failedAngles, i)
+            end
+        end
+
+        local choiceId = state.choice and state.choice.id
+        for yi = 1, yawCount do
+            local y = yaws[yi]
+            local yOffset = wrap(y.angle - anchorYaw)
+            for pi = 1, pitchCount do
+                local p = pitches[pi]
+                local id = pairId(y.id, p.id)
+                local rejected = ctx.rejected[id]
+                local score = y.prior + p.prior + (ctx.scores[id] or 0)
+                local blocked = rejected and (rejected > elapsed)
+                if not blocked then
+                    for fi = 1, #failedAngles do
+                        local failed = failedAngles[fi]
+                        local samePitch = failed.body or ((failed.pitch == nil) and (p.angle == nil)) or ((failed.pitch ~= nil) and (p.angle ~= nil) and (math.abs(failed.pitch - p.angle) < 12))
+                        if (samePitch and (math.abs(wrap(yOffset - failed.offset)) < 14)) then
+                            blocked = true
+                            break
+                        end
+                    end
+                end
+                if blocked then
+                    score = score - 20
+                end
+                if (choiceId == id) then
+                    score = score + 0.15
+                end
+                if (score > bestScore) then
+                    bestId, bestYaw, bestPitch, bestScore = id, y.angle, p.angle, score
+                end
+            end
+        end
+
+        local best = {
+            id = bestId,
+            yaw = bestYaw,
+            pitch = bestPitch,
+            context = name,
+            lby = lby,
+            anchorYaw = anchorYaw,
+            strategy = state.strategy
+        }
+        state.stableChoice, state.stableRevision, state.stableContext = best, ctx.revision, name
+
+        if ((state.staticSamples or 0) >= 16) then
+            local expires = math.min(elapsed + 0.2, ctx.decayTime + 1)
+            if ctx.winner then
+                expires = math.min(expires, (ctx.winner.time or 0) + (Options.memory * 2))
+            end
+            for fi = 1, #failedAngles do
+                expires = math.min(expires, failedAngles[fi].expires)
+            end
+            for _, untilT in pairs(ctx.rejected) do
+                if (untilT > elapsed) then
+                    expires = math.min(expires, untilT)
+                end
+            end
+            local nextCache = cache or {}
+            nextCache.ctx, nextCache.revision, nextCache.stage = ctx, ctx.revision, ctx.stage
+            nextCache.mode, nextCache.pitchMode, nextCache.memory = Options.mode, Options.pitch, Options.memory
+            nextCache.yaw, nextCache.pitch, nextCache.lby, nextCache.delta = yaw, pitch, lby, info.desync_delta
+            nextCache.feet, nextCache.torso, nextCache.animDesync = anim and anim.goal_feet_yaw, anim and anim.torso_yaw, anim and anim.desync
+            nextCache.noAa, nextCache.fakePitch = state.noAa, Options.fakePitch
+            nextCache.choice, nextCache.phase, nextCache.expires = best, state.phase, expires
+            state.candidateCache = nextCache
+        else
+            state.candidateCache = nil
+        end
+
+        return best
+    end
+
+    local function rememberTarget()
+        local ok, target = pcall(rage.get_target)
+        if (not ok or not target) then
+            return nil
+        end
+        if (slotKey(target.slot) and playerKey(target.player)) then
+            owners[slotKey(target.slot)] = playerKey(target.player)
+        end
+        return target
+    end
+
+    local function fromEvent(value)
+        if (value == nil) then
+            return nil
+        end
+        local key = playerKey(value) or owners[slotKey(value)] or ((type(value) == "string") and names[value])
+        return (key and states[key]) or nil
+    end
+
+    local function applyOverride(state, key, value)
+        if (not state.refreshOverrides and state.applied and (state.applied[key] == value)) then
+            return
+        end
+        plist.set(state.player, key, value)
+        state.applied = state.applied or {}
+        state.applied[key] = value
+    end
+
+    local MP_LEVELS = {
+        {name = "Head", hitboxes = {"head", "chest"}, baim = false, safe = false, mp = {head = true, chest = false, pelvis = false}},
+        {name = "Balanced", hitboxes = {"head", "chest", "pelvis"}, baim = false, safe = false, mp = {head = true, chest = true, pelvis = false}},
+        {name = "Body+", hitboxes = {"chest", "pelvis"}, baim = false, safe = true, mp = {head = false, chest = true, pelvis = true}},
+        {name = "Body", hitboxes = {"pelvis", "chest"}, baim = true, safe = true, mp = {head = false, chest = true, pelvis = true}}
+    }
+    local MP_ENTER = {68, 40, 22}
+    local MP_HYST = 6
+    local MP_DWELL_TICKS = 4
+    local mpGlobalApplied = {}
+    local mpGlobalTouched = false
+
+    local function mpDecayBias(state, ts)
+        local bias = state.mpBias or 0
+        if (bias == 0) then
+            return 0
+        end
+        local dt = ts - (state.mpBiasTime or ts)
+        if (dt > 0) then
+            bias = bias * (0.5 ^ (dt / math.max(3, Options.memory)))
+            if (math.abs(bias) < 0.5) then
+                bias = 0
+            end
+            state.mpBias, state.mpBiasTime = bias, ts
+        end
+        return bias
+    end
+
+    local function mpLearn(state, hit, hitbox, reason)
+        local ts = nowSafe()
+        local bias = mpDecayBias(state, ts)
+        local hb = ((type(hitbox) == "string") and string.lower(hitbox)) or nil
+        if hit then
+            bias = bias + (((hb == "head") and 9) or 3)
+        elseif (reason and isResolverMissReason(reason)) then
+            bias = bias - (((hb == "head") and 12) or 6)
+        elseif (reason == "occlusion") then
+            bias = bias - 3
+        end
+        state.mpBias, state.mpBiasTime = math.clamp(bias, -30, 30), ts
+    end
+
+    local function mpConfidence(state, info, ctx, dVal, currentTick, ts)
+        local score = 55
+        if (ctx.winner and ((ts - (ctx.winner.time or 0)) <= (Options.memory * 2))) then
+            score = score + 25
+        end
+        score = score - (math.min(state.consecutive, 4) * 10)
+        score = score - (math.min(ctx.misses, 4) * 4)
+        if (state.noAa and (ctx.misses == 0)) then
+            score = score + 20
+        end
+        if (currentTick < (state.defUntilTick or 0)) then
+            score = score - 22
+        end
+        local phase = state.phase
+        if (phase == "defensive") then
+            score = score - 12
+        elseif ((phase == "jitter") or (phase == "spin")) then
+            score = score - 10
+        elseif (phase == "pitch") then
+            score = score - 8
+        elseif (phase == "collecting") then
+            score = score - 6
+        end
+        if info.is_in_air then
+            score = score - 14
+        end
+        if (dVal >= 70) then
+            score = score - 10
+        elseif (dVal < 25) then
+            score = score + 6
+        end
+        score = score + mpDecayBias(state, ts)
+        score = score + ((Options.mpAggression - 50) * 0.5)
+        return score
+    end
+
+    local function mpEvaluate(state, info, ctx, dVal, currentTick, ts)
+        local score = mpConfidence(state, info, ctx, dVal, currentTick, ts)
+        local target = 4
+        for lvl = 1, 3 do
+            if (score >= MP_ENTER[lvl]) then
+                target = lvl
+                break
+            end
+        end
+        local cur = state.mpLevel
+        if (cur == nil) then
+            cur = target
+        elseif (target < cur) then
+            if ((score >= (MP_ENTER[target] + MP_HYST)) and (currentTick >= (state.mpHoldTick or 0))) then
+                cur = cur - 1
+                state.mpHoldTick = currentTick + MP_DWELL_TICKS
+            end
+        elseif (target > cur) then
+            cur = target
+            state.mpHoldTick = currentTick + MP_DWELL_TICKS
+        end
+        state.mpLevel, state.mpName, state.mpScore = cur, MP_LEVELS[cur].name, score
+        return MP_LEVELS[cur]
+    end
+
+    local function mpApplyGlobal(level)
+        if ((type(rage) ~= "table") or (type(rage.set_hitbox_config) ~= "function")) then
+            return
+        end
+        for _, hb in ipairs({"head", "chest", "pelvis"}) do
+            local want = true
+            if level then
+                want = level.mp[hb] == true
+            end
+            if (mpGlobalApplied[hb] ~= want) then
+                if pcall(rage.set_hitbox_config, hb, {multipoint = want}) then
+                    mpGlobalApplied[hb] = want
+                    mpGlobalTouched = true
+                end
+            end
+        end
+    end
+
+    mpRestoreGlobal = function()
+        if not mpGlobalTouched then
+            return
+        end
+        mpApplyGlobal(nil)
+        mpGlobalApplied, mpGlobalTouched = {}, false
+    end
+
+    local function update(forceState)
+        if (not alive or Resolver.fault) then
+            return
+        end
+        syncBuiltinBaim(Options.enabled)
+        if not Options.enabled then
+            if next(states) then
+                Resolver.clear()
+            end
+            mpRestoreGlobal()
+            activeMode = nil
+            return
+        end
+        if (activeMode ~= Options.mode) then
+            Resolver.clear()
+            activeMode = Options.mode
+        end
+        local okTeam, curTeam = pcall(function() return localPlayer.Team end)
+        if okTeam then
+            if (teamInit and (curTeam ~= lastLocalTeam)) then
+                Resolver.clear()
+            end
+            lastLocalTeam, teamInit = curTeam, true
+        end
+        local ts = nowSafe()
+        if ((type(rage) == "table") and (type(rage.is_double_tap_charged) == "function")) then
+            local okDt, chDt = Cache.dtCharged()
+            if (okDt and chDt) then
+                lastDtChargedAt = ts
+            end
+        end
+        if dtActive() then
+            for _, group in pairs(Resolver.dt.groups) do
+                finishDT(group)
+            end
+        end
+        local currentTick = globals.tickcount()
+        if (not forceState and (lastUpdateTick == currentTick)) then
+            return
+        end
+        if not forceState then
+            lastUpdateTick = currentTick
+        end
+
+        local seen = (not forceState and {}) or nil
+        local activeTarget = (not forceState and rememberTarget()) or nil
+        local activeKey = (activeTarget and playerKey(activeTarget.player)) or nil
+        local enemies = (forceState and {forceState.player}) or entity.get_enemies()
+
+        for _, player in ipairs(enemies) do
+            local key = playerKey(player)
+            local state = (key and states[key]) or nil
+            if (seen and key) then
+                seen[key] = true
+            end
+            if (entity.is_alive(player) and not apiBool("is_dormant", player)) then
+                local info = entity.get_info(player)
+                if (info and info.is_alive) then
+                    if (state and not state.lifecycle and (state.character ~= player.Character)) then
+                        restore(state)
+                        state = nil
+                    end
+                    state = state or newState(player)
+                    state.player = player
+                    key = state.key
+                    if seen then
+                        seen[key] = true
+                    end
+                    if (type(player.Name) == "string") then
+                        names[player.Name] = key
+                    end
+                    if ((type(entity.get_player_slot) == "function") and (not state.slotRefresh or (ts >= state.slotRefresh))) then
+                        state.slotRefresh = ts + 0.5
+                        local slot = entity.get_player_slot(player)
+                        if slotKey(slot) then
+                            owners[slotKey(slot)] = key
+                        end
+                    end
+                    if ((state.lastTick ~= currentTick) or (forceState == state)) then
+                        local pitch, yaw = entity.get_player_angles_deg(player)
+                        if (finite(yaw) and finite(pitch)) then
+                            local wrappedYaw, samplePitch = wrap(yaw), clampPitch(pitch)
+                            if (state.lastRawYaw ~= nil) then
+                                local step = wrap(wrappedYaw - state.lastRawYaw)
+                                local pitchStep = ((state.lastRawPitch ~= nil) and math.abs(samplePitch - state.lastRawPitch)) or 0
+                                if (pitchStep > 110) then
+                                    state.defUntilTick = currentTick + 6
+                                elseif (math.abs(step) > 125) then
+                                    if (state.lastBigDelta and ((step > 0) ~= (state.lastBigDelta > 0)) and ((currentTick - state.lastBigTick) <= 6)) then
+                                        state.defUntilTick = currentTick + 6
+                                        state.lastBigDelta = nil
+                                    else
+                                        state.lastBigDelta, state.lastBigTick = step, currentTick
+                                    end
+                                end
+                            end
+
+                            local ctx, historyContext = context(state, info)
+                            local angleChanged = (state.lastRawYaw == nil) or (state.lastRawPitch == nil) or (math.abs(wrap(wrappedYaw - state.lastRawYaw)) >= 2) or (math.abs(samplePitch - state.lastRawPitch) >= 2)
+                            local ctxChanged = (state.historyContext ~= historyContext) or (state.lastRevision ~= ctx.revision)
+                            local movingOrAir = info.is_in_air or (finite(info.speed) and (info.speed > 5))
+                            local due = (forceState == state) or (key == activeKey) or (state.choice == nil) or angleChanged or ctxChanged or movingOrAir or not state.sampleTime or ((ts - state.sampleTime) > 0.08) or (((currentTick + state.slotIndex) % 2) == 0)
+
+                            -- [autrophic 1.9] FPS: the ragebot target (and new / changed players)
+                            -- get the full resolver every tick; everyone else only every 4th tick.
+                            -- Their angles are still sampled every tick, so jitter detection stays exact.
+                            local full = (forceState == state) or (key == activeKey) or (state.choice == nil) or ctxChanged or (((currentTick + state.slotIndex) % 4) == 0)
+                            if (due and not full) then
+                                local inDefL = Options.defensiveHold and (currentTick < (state.defUntilTick or 0)) and (state.stableRevision == ctx.revision) and (state.stableContext == historyContext)
+                                recordSample(state, ctx, historyContext, wrappedYaw, samplePitch, currentTick, ts, inDefL)
+                                state.lastTick = currentTick
+                                Resolver.performance.light = (Resolver.performance.light or 0) + 1
+                                due = false
+                            end
+                            if due then
+                                local lby = entity.get_player_lby_deg(player)
+                                if finite(lby) then
+                                    local wrappedLby = wrap(lby)
+                                    local rawDelta = math.abs(wrap(wrappedLby - wrappedYaw))
+                                    local dVal = (finite(info.desync_delta) and math.abs(info.desync_delta)) or 0
+                                    local twVal, rawTw = 0, false
+                                    if (type(entity.get_player_twist_deg) == "function") then
+                                        local okTw, tw = pcall(entity.get_player_twist_deg, player)
+                                        if (okTw and finite(tw)) then
+                                            twVal, rawTw = math.abs(tw), tw
+                                        end
+                                    end
+                                    if ((rawDelta < 8) and (dVal < 8) and (twVal < 8) and (math.abs(samplePitch) <= 82)) then
+                                        state.calmTicks = math.min(40, (state.calmTicks or 0) + 1)
+                                    else
+                                        state.calmTicks = 0
+                                    end
+                                    state.noAa = state.calmTicks >= 20
+
+                                    local inDef = Options.defensiveHold and (currentTick < (state.defUntilTick or 0)) and (state.stableRevision == ctx.revision) and (state.stableContext == historyContext)
+                                    -- [autrophic 1.6] anti-defensive: remember when the ragebot target flicks
+                                    if ((key == activeKey) and (currentTick < (state.defUntilTick or 0))) then
+                                        Resolver.targetDefAt = ts
+                                    end
+                                    recordSample(state, ctx, historyContext, wrappedYaw, samplePitch, currentTick, ts, inDef)
+
+                                    state.lastTick = currentTick
+                                    state.choice = candidates(state, info, wrappedYaw, samplePitch, wrappedLby, currentTick, rawTw)
+
+                                    if not state.saved then
+                                        state.saved = {}
+                                        for _, k in ipairs(keys) do
+                                            state.saved[k] = plist.get(player, k)
+                                        end
+                                    end
+                                    state.applied = state.applied or {}
+                                    state.refreshOverrides = not state.overrideRefresh or (ts >= state.overrideRefresh)
+                                    if state.refreshOverrides then
+                                        state.overrideRefresh = ts + 2
+                                    end
+
+                                    local ch = state.choice
+                                    state.useStock = useStockFor(state, ctx, ts)
+                                    if state.useStock then
+                                        -- stock: hand this player back to the game's resolver
+                                        applyOverride(state, "Force body yaw", state.saved["Force body yaw"] or false)
+                                        applyOverride(state, "Force pitch", state.saved["Force pitch"] or false)
+                                    else
+                                        applyOverride(state, "Override yaw offset", 0)
+                                        applyOverride(state, "Force body yaw value", ch.yaw)
+                                        applyOverride(state, "Force body yaw", true)
+                                        if (ch.pitch ~= nil) then
+                                            applyOverride(state, "Force pitch value", ch.pitch)
+                                        end
+                                        local forcePitch = ch.pitch ~= nil
+                                        if (Options.pitch == "Off") then
+                                            forcePitch = state.saved["Force pitch"] or false
+                                        end
+                                        if ((Options.pitch == "Off") and (state.saved["Force pitch value"] ~= nil)) then
+                                            applyOverride(state, "Force pitch value", state.saved["Force pitch value"])
+                                        end
+                                        applyOverride(state, "Force pitch", forcePitch)
+                                    end
+
+                                    local mpLevel = (Options.adaptiveMp and mpEvaluate(state, info, ctx, dVal, currentTick, ts)) or nil
+                                    -- [autrophic 2.7] head first: until the head has actually missed twice
+                                    -- on this player, never drop the head from the hitboxes and do not
+                                    -- force body "just in case" (jitter / big desync used to mean body-only
+                                    -- from the very first shot)
+                                    local headFirst = Options.headFirst ~= false
+                                    if (headFirst and mpLevel and (state.consecutive < 2) and (state.mpLevel or 1) > 2) then
+                                        mpLevel = MP_LEVELS[2]
+                                        state.mpName = MP_LEVELS[2].name .. " (head first)"
+                                    end
+                                    local baim = state.saved["Override prefer body aim"] or "-"
+                                    local why = nil
+                                    if ((Options.bodyAfter > 0) and (state.consecutive >= Options.bodyAfter)) then
+                                        baim, why = "Force", "misses"
+                                    end
+                                    if (mpLevel and mpLevel.baim) then
+                                        baim, why = "Force", "mp"
+                                    end
+                                    -- [2.1] lethal body aim: low HP target -> body is the safer kill
+                                    local hp = (finite(info.health) and info.health) or apiNumber("get_player_health", player) or apiNumber("get_health", player) or ((state.hp and state.hpTime and ((ts - state.hpTime) <= 5)) and state.hp) or nil
+                                    local bodyDmg = dmgStats[weaponKeyNow()] and dmgStats[weaponKeyNow()].body
+                                    local headDmg = dmgStats[weaponKeyNow()] and dmgStats[weaponKeyNow()].head
+                                    state.lethal = (Options.lethalBaim > 0) and finite(hp) and (hp > 0) and (hp <= Options.lethalBaim)
+                                    if (state.lethal and headFirst) then
+                                        -- only when ONE body shot really kills (learned body damage), else <= 25 HP
+                                        state.lethal = (bodyDmg and (hp <= bodyDmg)) or (hp <= 25)
+                                    end
+                                    -- [rage 1.0] HP of the ragebot's current target, read by the lethal min damage
+                                    if (key == activeKey) then
+                                        Resolver.targetHp, Resolver.targetHpAt = (finite(hp) and (hp > 0) and hp) or nil, ts
+                                    end
+                                    if state.lethal then
+                                        baim, why = "Force", "lethal"
+                                    end
+                                    -- [2.1] DT charged + low confidence -> two body shots instead of a coin-flip head shot
+                                    state.dtBaim, state.dtLethal = false, false
+                                    local dtNow = lastDtChargedAt and ((ts - lastDtChargedAt) <= 0.25)
+                                    local headMissed = (not headFirst) or (state.consecutive >= 1)
+                                    -- [3.3] smart DT: two body shots kill -> body (sure kill), no guessing on the head
+                                    -- [autrophic 3.7] a damaged target (<= 60 HP) that dies to two body
+                                    -- shots is a sure DT kill -> no need to wait for a head miss
+                                    if (Options.smartDt and dtNow and (headMissed or (finite(hp) and (hp <= 60))) and finite(hp) and (hp > 0)) then
+                                        if (bodyDmg and ((bodyDmg * 2) >= hp)) then
+                                            baim, state.dtLethal, why = "Force", true, "smart dt"
+                                        end
+                                    end
+                                    if (not state.dtLethal and Options.dtBaim and dtNow and headMissed) then
+                                        local conf = (mpLevel and state.mpScore) or mpConfidence(state, info, ctx, dVal, currentTick, ts)
+                                        if (conf < MP_ENTER[2]) then
+                                            baim, state.dtBaim, why = "Force", true, "dt unsure"
+                                        end
+                                    end
+                                    if (JumpScout.active and Settings.jump.airBaim) then
+                                        baim, why = "Force", "air"
+                                    end
+                                    -- [3.8] jitter AA is the hardest on the head: body after the first miss
+                                    -- (head first: give the flipped side one more head shot first)
+                                    if (Options.jitterBaim and (state.consecutive >= ((headFirst and 2) or 1)) and ((state.phase == "jitter") or (state.phase == "spin"))) then
+                                        baim, why = "Force", "jitter miss"
+                                    end
+                                    state.baimWhy = ((baim == "Force") and (why or "game")) or nil
+                                    applyOverride(state, "Override prefer body aim", baim)
+
+                                    local safe = state.saved["Override safe point"] or "-"
+                                    if (Options.safe and ((state.phase ~= "tracking") or (state.consecutive > 0) or (ctx.misses > 0) or (dVal >= 70) or (info.is_in_air and not ctx.winner))) then
+                                        safe = "Force"
+                                    end
+                                    if (mpLevel and mpLevel.safe) then
+                                        safe = "Force"
+                                    end
+                                    -- [2.1] airborne targets: safe point unless the side is already learned and no misses yet
+                                    if (Options.airSafe and info.is_in_air and ((state.consecutive > 0) or not ctx.winner)) then
+                                        safe = "Force"
+                                    end
+                                    if (JumpScout.active and Settings.jump.airSafePoint) then
+                                        safe = "Force"
+                                    end
+                                    -- [3.8] after a resolver miss only shoot safe points until it hits again
+                                    if (Options.safeAfterMiss and (state.consecutive >= 1)) then
+                                        safe = "Force"
+                                    end
+                                    -- [autrophic 3.7] lethal shot -> safe point: the bullet lands on the
+                                    -- part of the hitbox that is there on BOTH desync sides, so a wrong
+                                    -- resolver side cannot waste the kill
+                                    state.lethalKind = nil
+                                    if (finite(hp) and (hp > 0)) then
+                                        if (bodyDmg and (hp <= bodyDmg)) then
+                                            state.lethalKind = "body"
+                                        elseif state.dtLethal then
+                                            state.lethalKind = "dt"
+                                        elseif (headDmg and (hp <= headDmg)) then
+                                            state.lethalKind = "head"
+                                        end
+                                    end
+                                    if (Options.lethalSafe ~= false) and state.lethalKind then
+                                        safe = "Force"
+                                    end
+                                    -- one body shot kills (learned damage) -> body, whatever the HP slider says
+                                    if ((state.lethalKind == "body") and (Options.lethalBaim > 0) and (Options.lethalSafe ~= false) and (state.baimWhy == nil)) then
+                                        state.baimWhy = "lethal"
+                                        applyOverride(state, "Override prefer body aim", "Force")
+                                    end
+                                    applyOverride(state, "Override safe point", safe)
+
+                                    local airHb = JumpScout.active and JumpScout.airHbList and JumpScout.airHbList()
+                                    if airHb then
+                                        applyOverride(state, "Override hitboxes", airHb)
+                                    elseif mpLevel then
+                                        applyOverride(state, "Override hitboxes", mpLevel.hitboxes)
+                                    elseif (state.applied["Override hitboxes"] ~= nil) then
+                                        local savedHb = state.saved["Override hitboxes"]
+                                        applyOverride(state, "Override hitboxes", ((savedHb ~= nil) and savedHb) or MP_FULL)
+                                        state.mpLevel, state.mpName = nil, nil
+                                    end
+                                else
+                                    restore(state)
+                                    state.choice = nil
+                                    state.phase = "invalid angles"
+                                end
+                            end
+                        else
+                            restore(state)
+                            state.choice = nil
+                            state.phase = "invalid angles"
+                        end
+                    end
+                elseif state then
+                    restore(state)
+                    state.history, state.choice = {}, nil
+                    state.lastTick, state.phase = -1, "dead"
+                end
+            elseif state then
+                restore(state)
+                state.history, state.choice = {}, nil
+                state.lastTick, state.phase = -1, "dead"
+            end
+        end
+
+        if not forceState then
+            if (Options.adaptiveMp and Options.mpGlobal) then
+                local activeState = (activeKey and states[activeKey]) or nil
+                if (activeState and activeState.mpLevel) then
+                    local lv = activeState.mpLevel
+                    if ((Options.headFirst ~= false) and (activeState.consecutive < 2) and (lv > 2)) then
+                        lv = 2 -- head first: keep head multipoint until the head missed twice
+                    end
+                    mpApplyGlobal(MP_LEVELS[lv])
+                end
+            elseif mpGlobalTouched then
+                mpRestoreGlobal()
+            end
+        end
+
+        if seen then
+            for key, state in pairs(states) do
+                if not seen[key] then
+                    restore(state)
+                    for _, conn in ipairs(state.connections) do
+                        pcall(disconnectConn, conn)
+                    end
+                    if (state.player and (playerIdCache[state.player] ~= nil)) then
+                        playerIdCache[state.player] = nil
+                        playerIdCacheCount = math.max(0, playerIdCacheCount - 1)
+                    end
+                    states[key] = nil
+                end
+            end
+            for slot, key in pairs(owners) do
+                if not states[key] then
+                    owners[slot] = nil
+                end
+            end
+            for nm, key in pairs(names) do
+                if not states[key] then
+                    names[nm] = nil
+                end
+            end
+        end
+
+        for id, shot in pairs(shots) do
+            if ((ts - shot.time) > 10) then
+                shots[id] = nil
+            end
+        end
+    end
+
+    local function eventOutput(kind, event, matchedShot)
+        if ((kind == "fire") and not Options.debug) then
+            return
+        end
+        -- [autrophic 1.6] hit / miss log switches
+        local mc = Settings.misc
+        if (((kind == "miss") and not mc.missLog) or ((kind == "hit") and not mc.hitLog)) then
+            return
+        end
+        local ru = Resolver.outputLanguage == "ru"
+        local labels = (ru and {fire = "ВЫСТРЕЛ", hit = "ПОПАДАНИЕ", miss = "ПРОМАХ"}) or {fire = "FIRE", hit = "HIT", miss = "MISS"}
+        local prefix = "[autrophic · " .. labels[kind] .. "] "
+        if not event then
+            return
+        end
+        local rec = matchedShot or (shotKey(event.id) and shots[shotKey(event.id)])
+        local st = fromEvent(event.target) or (rec and rec.state)
+        local target = st and st.player.Name
+        if (not target and ((type(event.target) == "table") or (type(event.target) == "userdata"))) then
+            local ok, nm = pcall(function() return event.target.Name end)
+            if ok then
+                target = nm
+            end
+        end
+        local parts = {tostring(target or "?")}
+        local hb = event.hitbox or (rec and rec.hitbox)
+        if ((type(hb) == "string") and (hb ~= "")) then
+            parts[#parts + 1] = hb
+        end
+        if (kind == "miss") then
+            parts[#parts + 1] = tostring(event.reason or "unknown")
+        elseif (kind == "hit") then
+            if finite(event.damage) then
+                parts[#parts + 1] = tostring(event.damage) .. " dmg"
+            end
+            if finite(event.health_remaining) then
+                parts[#parts + 1] = tostring(event.health_remaining) .. " HP"
+            end
+        end
+        if rec then
+            -- what the resolver tried: strategy / candidate, side and angle, enemy AA phase
+            local off = finite(rec.offset) and rec.offset or 0
+            local side = ((math.abs(off) < 5) and "center") or (((off > 0) and "R ") or "L ") .. string.format("%.0f", math.abs(off))
+            if rec.useStock then
+                parts[#parts + 1] = "STOCK (game resolver)"
+            else
+                parts[#parts + 1] = tostring(rec.strategy or "?") .. " " .. tostring(rec.id or "?")
+                parts[#parts + 1] = "side " .. side
+            end
+            if finite(rec.resolvedYaw) then
+                parts[#parts + 1] = "ry " .. string.format("%.0f", rec.resolvedYaw)
+            end
+            if rec.baimWhy then
+                parts[#parts + 1] = "body: " .. rec.baimWhy
+            end
+            if rec.lethalKind then
+                parts[#parts + 1] = "kill shot (" .. rec.lethalKind .. ", safe point)"
+            end
+            parts[#parts + 1] = "aa " .. tostring(rec.phase or "?")
+            if ((kind == "miss") and finite(rec.missNo)) then
+                parts[#parts + 1] = "miss #" .. tostring(rec.missNo + 1)
+            end
+            if finite(rec.hitchance) then
+                parts[#parts + 1] = "hc " .. tostring(math.floor(rec.hitchance + 0.5))
+            end
+        end
+        print(prefix .. table.concat(parts, " · "))
+    end
+
+    Resolver.onFire = function(event)
+        rememberTarget()
+        eventOutput("fire", event)
+        Resolver.fireEvents = Resolver.fireEvents + 1
+        if not Options.enabled then
+            return
+        end
+        local rawID = event and event.id
+        local id = shotKey(rawID)
+        if not id then
+            Resolver.invalidEvents = Resolver.invalidEvents + 1
+            return
+        end
+        if ((rawID == 0) or (rawID == "0")) then
+            zeroSeq = zeroSeq + 1
+            id = "zero:" .. tostring(zeroSeq)
+        elseif (dtActive() and shots[id]) then
+            return
+        end
+        local state = fromEvent(event.target)
+        if (not state or not state.choice or not state.saved) then
+            Resolver.unknownShots = Resolver.unknownShots + 1
+            return
+        end
+        local choice = state.choice
+        local count = 0
+        for _ in pairs(shots) do
+            count = count + 1
+        end
+        if (count >= 256) then
+            local oldestID, oldestTime
+            for sid, rec in pairs(shots) do
+                if (not oldestTime or (rec.time < oldestTime)) then
+                    oldestID, oldestTime = sid, rec.time
+                end
+            end
+            shots[oldestID] = nil
+        end
+        Resolver.trackedShots = Resolver.trackedShots + 1
+        local anchor = choice.anchorYaw or choice.lby
+        shots[id] = {
+            state = state,
+            character = state.character,
+            life = state.life,
+            time = nowSafe(),
+            id = choice.id,
+            context = choice.context,
+            revision = state.contexts[choice.context].revision,
+            offset = wrap(choice.yaw - anchor),
+            lby = choice.lby,
+            anchorYaw = anchor,
+            yaw = choice.yaw,
+            pitch = choice.pitch,
+            hitbox = event.hitbox,
+            hitchance = event.hitchance,
+            strategy = choice.strategy,
+            phase = state.phase,
+            missNo = state.consecutive,
+            useStock = state.useStock == true,
+            baimWhy = state.baimWhy,
+            lethalKind = state.lethalKind,
+            resolvedYaw = finite(event.resolved_yaw) and event.resolved_yaw or nil,
+            auto = (Options.mode == "Auto") or (Options.mode == "Debug")
+        }
+        if dtActive() then
+            trackDT(shots[id], id, choice)
+        end
+    end
+
+    local function matchFeedback(event)
+        if not event then
+            return nil, nil, "missing"
+        end
+        local id = shotKey(event.id)
+        local nonZero = (event.id ~= nil) and (event.id ~= 0) and (event.id ~= "0")
+        if (nonZero and id and shots[id]) then
+            local target = fromEvent(event.target)
+            if (target and (target ~= shots[id].state)) then
+                return nil, nil, "mismatch"
+            end
+            return id, shots[id], "exact"
+        end
+        if nonZero then
+            return id, nil, "unknown"
+        end
+        local target = fromEvent(event.target)
+        if not target then
+            return id, nil, "unmapped"
+        end
+        local found, rec, count = nil, nil, 0
+        local ts = nowSafe()
+        for pid, pend in pairs(shots) do
+            if ((pend.state == target) and (pend.life == target.life) and ((ts - pend.time) <= 2)) then
+                found, rec, count = pid, pend, count + 1
+            end
+        end
+        if (count == 1) then
+            return found, rec, "fallback"
+        end
+        if (dtActive() and (count > 1)) then
+            Resolver.dt.ambiguous = Resolver.dt.ambiguous + 1
+        end
+        return id, nil, "ambiguous"
+    end
+
+    Resolver.onFeedback = function(event, hit)
+        if event then
+            local stats = Resolver.results
+            if hit then
+                stats.hits = stats.hits + 1
+                if (finite(event.damage) and (event.damage > 0)) then
+                    stats.damage = stats.damage + event.damage
+                end
+            else
+                stats.misses = stats.misses + 1
+                local r = ((type(event.reason) == "string") and string.lower(trimStr(event.reason))) or "unknown"
+                if r:find("death", 1, true) then
+                    r = "death"
+                end
+                if (stats.reasons[r] == nil) then
+                    r = "unknown"
+                end
+                stats.reasons[r] = stats.reasons[r] + 1
+            end
+        end
+        local id, shot = matchFeedback(event)
+        if (hit and shot and shot.state and finite(event.health_remaining)) then
+            shot.state.hp, shot.state.hpTime = event.health_remaining, nowSafe()
+        end
+        if (hit and event) then
+            learnDamage(event.hitbox or (shot and shot.hitbox), event.damage, event.health_remaining)
+        end
+        eventOutput((hit and "hit") or "miss", event, shot)
+        if hit then
+            Resolver.hitEvents = Resolver.hitEvents + 1
+        else
+            Resolver.missEvents = Resolver.missEvents + 1
+        end
+        if (not Options.enabled or not event) then
+            return
+        end
+        if shot then
+            shots[id] = nil
+        end
+        if (not shot or ((nowSafe() - shot.time) > 10)) then
+            Resolver.unmatchedResults = Resolver.unmatchedResults + 1
+            return
+        end
+        if (Options.stockHybrid and shot.state and shot.context) then
+            local cx = shot.state.contexts[shot.context]
+            local rr = (not hit and (type(event.reason) == "string") and string.lower(trimStr(event.reason))) or ""
+            if (cx and (hit or isResolverMissReason(rr))) then
+                local hb = string.lower(tostring(event.hitbox or shot.hitbox or ""))
+                stockLearn(cx, shot.useStock == true, hit, hb == "head", nowSafe())
+            end
+        end
+        if shot.dtGroup then
+            local group = shot.dtGroup
+            if group.closed then
+                return
+            end
+            local hb = event.hitbox or shot.hitbox
+            group.results[#group.results + 1] = {
+                hit = hit,
+                reason = event.reason,
+                hitbox = ((type(hb) == "string") and string.lower(hb)) or nil,
+                shot = shot
+            }
+            if finishDT(group) then
+                update(group.state)
+            end
+            return
+        end
+
+        local state = shot.state
+        if ((states[state.key] ~= state) or (state.life ~= shot.life) or (not state.lifecycle and (state.player.Character ~= shot.character))) then
+            return
+        end
+        local ctx = state.contexts[shot.context]
+        if (not ctx or (shot.revision ~= ctx.revision)) then
+            return
+        end
+
+        local missReason = (not hit and (type(event.reason) == "string") and string.lower(trimStr(event.reason))) or ""
+        if Options.adaptiveMp then
+            mpLearn(state, hit, event.hitbox or shot.hitbox, ((missReason ~= "") and missReason) or nil)
+        end
+
+        if hit then
+            Resolver.hits = Resolver.hits + 1
+            state.consecutive, ctx.misses = 0, 0
+            ctx.revision = ctx.revision + 1
+            if ((type(event.hitbox) == "string") and (string.lower(event.hitbox) == "head")) then
+                if shot.auto then
+                    autoFeedback(ctx, shot.strategy, true)
+                end
+                ctx.scores[shot.id] = math.min(6, (ctx.scores[shot.id] or 0) + 2.5)
+                ctx.rejected[shot.id] = nil
+                ctx.winner = {offset = shot.offset, pitch = shot.pitch, time = nowSafe()}
+                noteWin(state, ctx, shot.offset, nowSafe(), shot.context == "air")
+                for i = #ctx.failedAngles, 1, -1 do
+                    local f = ctx.failedAngles[i]
+                    local samePitch = f.body or ((f.pitch == nil) and (shot.pitch == nil)) or ((f.pitch ~= nil) and (shot.pitch ~= nil) and (math.abs(f.pitch - shot.pitch) < 12))
+                    if ((math.abs(wrap(f.offset - shot.offset)) < 14) and samePitch) then
+                        table.remove(ctx.failedAngles, i)
+                    end
+                end
+            end
+        elseif isResolverMissReason(missReason) then
+            Resolver.misses = Resolver.misses + 1
+            state.consecutive = state.consecutive + 1
+            ctx.misses = ctx.misses + 1
+            state.defUntilTick = 0
+            if ((ctx.misses % Options.cycleAfter) == 0) then
+                local rejectFor = math.clamp(Options.memory * 0.4, 4, 8)
+                ctx.revision = ctx.revision + 1
+                noteMiss(ctx, shot.offset, nowSafe())
+                if shot.auto then
+                    autoFeedback(ctx, shot.strategy, false)
+                end
+                local hb = event.hitbox or shot.hitbox
+                ctx.failedAngles[#ctx.failedAngles + 1] = {
+                    offset = shot.offset,
+                    pitch = shot.pitch,
+                    body = (type(hb) == "string") and (string.lower(hb) ~= "head"),
+                    expires = nowSafe() + rejectFor
+                }
+                if (#ctx.failedAngles > 32) then
+                    table.remove(ctx.failedAngles, 1)
+                end
+                if (shot.strategy == "Brute-force") then
+                    ctx.stage = (ctx.stage % #bruteOffsets) + 1
+                end
+                ctx.scores[shot.id] = math.max(-12, (ctx.scores[shot.id] or 0) - 3)
+                ctx.rejected[shot.id], ctx.winner = nowSafe() + rejectFor, nil
+            end
+        else
+            Resolver.ignored = Resolver.ignored + 1
+        end
+
+        if (hit or isResolverMissReason(missReason)) then
+            update(state)
+        end
+    end
+
+    Resolver.tick = function()
+        if (not alive or Resolver.fault) then
+            return
+        end
+        pcall(memSave, false)
+        local ok, err = pcall(update)
+        if not ok then
+            Resolver.fault = tostring(err)
+            Options.enabled = false
+            syncBuiltinBaim(false)
+            Resolver.clear()
+            warn("[Resolver] Disabled after error: " .. Resolver.fault)
+        end
+    end
+
+    Resolver.infoFor = function(player)
+        local key = playerKey(player)
+        local st = key and states[key]
+        if (not st or not st.choice or not finite(st.choice.yaw)) then
+            return nil
+        end
+        local anchor = st.choice.anchorYaw or st.choice.lby or st.choice.yaw
+        return {
+            strategy = st.strategy,
+            phase = st.phase,
+            side = wrap(st.choice.yaw - anchor),
+            misses = st.consecutive or 0,
+            lethal = st.lethal == true,
+            dtBaim = st.dtBaim == true,
+            dtLethal = st.dtLethal == true,
+            remembered = (Options.persistMemory and (memGet(st.key, st.historyContext or "stand") ~= nil)) or false,
+            mp = st.mpName
+        }
+    end
+
+    Resolver.status = function(ru)
+        if Resolver.fault then
+            return (ru and "Ошибка резольвера (см. консоль)") or "Resolver error (see console)"
+        end
+        if not Options.enabled then
+            return (ru and "Резольвер выключен") or "Resolver disabled"
+        end
+        local count = 0
+        for _ in pairs(states) do
+            count = count + 1
+        end
+        if ru then
+            return string.format("%s · целей: %d · хиты: %d / миссы: %d", Options.mode, count, Resolver.hits, Resolver.misses)
+        end
+        return string.format("%s · targets: %d · hits: %d / misses: %d", Options.mode, count, Resolver.hits, Resolver.misses)
+    end
+
+    Resolver.targetStatus = function(ru)
+        local target = rememberTarget()
+        local st = (target and states[playerKey(target.player)]) or nil
+        if (not st or not st.choice) then
+            return (ru and "Цель: нет активной цели") or "Target: none"
+        end
+        local pStr = ((st.choice.pitch ~= nil) and string.format("%.0f", st.choice.pitch)) or "-"
+        local mpStr = (st.mpName and string.format(" · MP %s (%.0f)", st.mpName, st.mpScore or 0)) or ""
+        if st.lethal then
+            mpStr = mpStr .. " · LETHAL"
+        end
+        if st.dtBaim then
+            mpStr = mpStr .. " · DT-BAIM"
+        end
+        if st.useStock then
+            mpStr = mpStr .. " · STOCK"
+        end
+        if st.lethalKind then
+            mpStr = mpStr .. " · KILL-" .. string.upper(st.lethalKind)
+        end
+        return string.format("%s · %s · yaw %.0f · pitch %s · %s%s", tostring(st.player.Name), tostring(st.strategy), st.choice.yaw, pStr, tostring(st.phase), mpStr)
+    end
+
+    Resolver.shotStatistics = function()
+        local s = Resolver.results
+        local r = s.reasons
+        print(string.format("[fatality.cat STATS] hits=%d dmg=%d misses=%d (resolver=%d spread=%d occlusion=%d death=%d other=%d) DT=%s", s.hits, s.damage, s.misses, r.resolver, r.spread, r.occlusion, r.death, r.unknown, Resolver.dt.last))
+        return "Stats printed to console"
+    end
+
+    Resolver.diagnose = function()
+        local count = 0
+        for _ in pairs(states) do
+            count = count + 1
+        end
+        print(string.format("[fatality.cat DIAG] build=%s enabled=%s mode=%s dtHold=%s fakePitch=%s safe=%s targets=%d eval=%d cache=%d", BUILD, tostring(Options.enabled), tostring(Options.mode), tostring(Options.dtHold), tostring(Options.fakePitch), tostring(Options.safe), count, Resolver.performance.evaluations, Resolver.performance.cached))
+        return "Diagnostics printed to console"
+    end
+end
+
+-- ----------------------------------------------------------------------------
+-- Jump scout: while you are in the air (optionally only with the scout)
+--  * the resolver switches hitboxes / body aim / safe point for every enemy
+--  * hitchance is set through rage.set_hitchance (restored when you land)
+--  * "wait for apex": hitchance is blocked (100) until you are near the top of
+--    the jump, where the scout is most accurate
+--  * adaptive: misses caused by spread in the air raise the air hitchance,
+--    hits lower it again
+--  * optional own min damage in the air (rage.set_min_damage)
+-- ----------------------------------------------------------------------------
+do
+    local function pair(setNames, getName)
+        if (type(rage) ~= "table") then
+            return nil, nil, nil
+        end
+        for _, nm in ipairs(setNames) do
+            if (type(rage[nm]) == "function") then
+                local g = (type(rage[getName]) == "function") and rage[getName] or nil
+                return rage[nm], g, "rage." .. nm
+            end
+        end
+        return nil, nil, nil
+    end
+    local hcSet, hcGet, hcName = pair({"set_hitchance", "override_hitchance"}, "get_hitchance")
+    local mdSet, mdGet = pair({"set_min_damage", "set_min_dmg"}, "get_min_damage")
+
+    -- one "slot" per ragebot value: remembers the original and restores it
+    local function slot(setFn, getFn)
+        local sl = {saved = nil, applied = false, last = nil}
+        sl.apply = function(v)
+            if not setFn then
+                return
+            end
+            if not sl.applied then
+                if getFn then
+                    local ok, cur = pcall(getFn)
+                    sl.saved = (ok and finite(cur) and cur) or nil
+                end
+                sl.applied = true
+            end
+            if (sl.last ~= v) then
+                pcall(setFn, v)
+                sl.last = v
+            end
+        end
+        -- the user's own value (what gets restored)
+        sl.base = function()
+            if sl.applied then
+                return sl.saved
+            end
+            if getFn then
+                local ok, cur = pcall(getFn)
+                if (ok and finite(cur)) then
+                    return cur
+                end
+            end
+            return nil
+        end
+        sl.release = function()
+            if sl.applied then
+                if (sl.saved ~= nil) then
+                    pcall(setFn, sl.saved)
+                end
+                sl.applied, sl.saved, sl.last = false, nil, nil
+            end
+        end
+        return sl
+    end
+    local hcSlot = slot(hcSet, hcGet)
+    local mdSlot = slot(mdSet, mdGet)
+
+    local bonus, bonusTime = 0, 0
+    local gBonus, gBonusTime = 0, 0
+    local lastShotAir, lastShotAt = false, -100
+    JumpScout.vy, JumpScout.apex, JumpScout.inaccuracy, JumpScout.hitchance = nil, false, nil, nil
+
+    JumpScout.hitchanceApi = function()
+        return hcName or "not found"
+    end
+
+    local function localAirborne()
+        local air = nil
+        if ((type(movement) == "table") and (type(movement.is_grounded) == "function")) then
+            local ok, g = pcall(movement.is_grounded)
+            if (ok and (type(g) == "boolean")) then
+                air = not g
+            end
+        end
+        if (air == nil) then
+            pcall(function()
+                local hum = localPlayer.Character and localPlayer.Character:FindFirstChildOfClass("Humanoid")
+                if hum then
+                    air = hum.FloorMaterial == Enum.Material.Air
+                end
+            end)
+        end
+        return air == true
+    end
+
+    local function verticalSpeed()
+        local sources = {}
+        if ((type(movement) == "table") and (type(movement.get_velocity) == "function")) then
+            sources[#sources + 1] = movement.get_velocity
+        end
+        if ((type(entity) == "table") and (type(entity.get_local_velocity) == "function")) then
+            sources[#sources + 1] = entity.get_local_velocity
+        end
+        for _, f in ipairs(sources) do
+            local ok, v = pcall(f)
+            if ok and (v ~= nil) then
+                local okY, y = pcall(function() return v.Y end)
+                if (okY and finite(y)) then
+                    return y
+                end
+            end
+        end
+        local r = Char.root()
+        if r then
+            local ok, y = pcall(function() return r.AssemblyLinearVelocity.Y end)
+            if (ok and finite(y)) then
+                return y
+            end
+        end
+        return nil
+    end
+
+    local function holdingScout()
+        if ((type(weapon) ~= "table") or (type(weapon.get_active) ~= "function")) then
+            return true
+        end
+        local ok, w = Cache.getWeapon()
+        if (not ok or (type(w) ~= "table")) then
+            return true
+        end
+        local low = string.lower(tostring(w.name or w.id or ""))
+        return (low:find("ssg", 1, true) ~= nil) or (low:find("scout", 1, true) ~= nil)
+    end
+
+    local function readInaccuracy()
+        if ((type(weapon) == "table") and (type(weapon.get_inaccuracy) == "function")) then
+            local ok, v = pcall(weapon.get_inaccuracy)
+            if (ok and finite(v)) then
+                return v
+            end
+        end
+        return nil
+    end
+
+    -- shot results feed the adaptive air hitchance
+    -- [autrophic 2.9] smarter jump scout: learn at which weapon inaccuracy your
+    -- air shots actually hit, fire as soon as you are that accurate (not only at
+    -- the exact apex), and wait for the landing when the ground is close
+    local accThr, airShots, airHits, shotInacc = nil, 0, 0, nil
+    local distFactor -- defined below (needs targetDistance)
+    local airSince, blockedSince = nil, nil
+    local jumpV0 = 0
+    JumpScout.onFire = function()
+        lastShotAir, lastShotAt = JumpScout.active == true, nowSafe()
+        -- [autrophic 3.6] learn the spread AT THE TARGET (inaccuracy x distance),
+        -- so close targets are shot earlier in the jump and far ones a bit later
+        local ia = (lastShotAir and readInaccuracy()) or nil
+        shotInacc = (finite(ia) and (ia * distFactor())) or nil
+        if lastShotAir then
+            airShots = airShots + 1
+        end
+    end
+    local REF_DIST = 30
+    local lastDist, lastDistAt = nil, -1
+    local function targetDistance()
+        local t = nowSafe()
+        if ((t - lastDistAt) < 0.03) then
+            return lastDist
+        end
+        lastDistAt = t
+        lastDist = nil
+        pcall(function()
+            local okT, tg = pcall(rage.get_target)
+            local p = okT and (type(tg) == "table") and tg.player
+            if not p then
+                return
+            end
+            local pos = nil
+            if (type(entity.get_player_hitbox_position) == "function") then
+                local ok, v = pcall(entity.get_player_hitbox_position, p, "chest")
+                if (ok and v ~= nil) then
+                    pos = v
+                end
+            end
+            if not pos then
+                local hrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+                pos = hrp and hrp.Position
+            end
+            local me = Char.gamePos()
+            if (pos and me) then
+                local d = (pos - me).Magnitude
+                if finite(d) then
+                    lastDist = d
+                end
+            end
+        end)
+        return lastDist
+    end
+    JumpScout.targetDistance = targetDistance
+    function distFactor()
+        local d = targetDistance()
+        if not d then
+            return 1
+        end
+        return math.clamp(d / REF_DIST, 0.5, 3)
+    end
+
+    -- air hitboxes; "Auto (distance)": head + body close, body only far away
+    JumpScout.airHbList = function()
+        local mode = Settings.jump.airHitboxes
+        if (mode == "Auto (distance)") then
+            local d = targetDistance()
+            if (d and (d > 45)) then
+                return AIR_HITBOXES["Body"]
+            end
+            return AIR_HITBOXES["Head + Body"]
+        end
+        return AIR_HITBOXES[mode]
+    end
+
+    local function learnAcc(hit, reason)
+        if not finite(shotInacc) then
+            return
+        end
+        local rr = string.lower(tostring(reason or ""))
+        if hit then
+            airHits = airHits + 1
+            -- slowly follow the inaccuracy of shots that hit (+10% room)
+            local want = shotInacc * 1.1
+            accThr = (accThr and ((accThr * 0.8) + (want * 0.2))) or want
+        elseif (accThr and (rr:find("spread", 1, true) or rr:find("inacc", 1, true))) then
+            -- a spread miss at this inaccuracy -> be stricter
+            accThr = math.min(accThr, shotInacc * 0.9)
+        end
+        shotInacc = nil
+    end
+    JumpScout.accThreshold = function() return accThr end
+
+    JumpScout.airStats = function() return airShots, airHits end
+    JumpScout.resetLearning = function() accThr, airShots, airHits = nil, 0, 0 end
+
+    local function groundDistance()
+        local r = Char.root()
+        if not r then
+            return nil
+        end
+        local ok, d = pcall(function()
+            local params = RaycastParams.new()
+            params.FilterType = Enum.RaycastFilterType.Exclude
+            local ignore = {workspace.CurrentCamera}
+            if localPlayer.Character then
+                ignore[#ignore + 1] = localPlayer.Character
+            end
+            params.FilterDescendantsInstances = ignore
+            local origin = r.Position
+            local hit = workspace:Raycast(origin, Vector3.new(0, -14, 0), params)
+            if not hit then
+                return nil
+            end
+            local hip = 3
+            pcall(function()
+                local hum = localPlayer.Character:FindFirstChildOfClass("Humanoid")
+                hip = hum.HipHeight + (r.Size.Y / 2)
+            end)
+            return math.max(0, (origin.Y - hit.Position.Y) - hip)
+        end)
+        if (ok and finite(d)) then
+            return d
+        end
+        return nil
+    end
+    JumpScout.groundDistance = groundDistance
+    JumpScout.onResult = function(hit, reason)
+        if ((nowSafe() - lastShotAt) > 1.5) then
+            return
+        end
+        if lastShotAir then
+            learnAcc(hit, reason)
+        end
+        -- [3.8] on the ground: spread misses raise the hitchance a bit too
+        if (not lastShotAir and Settings.jump.groundAdaptive) then
+            local rr = string.lower(tostring(reason or ""))
+            if hit then
+                gBonus = math.max(0, gBonus - 2)
+            elseif (rr:find("spread", 1, true) or rr:find("inacc", 1, true)) then
+                gBonus = math.min(20, gBonus + 4)
+            end
+            gBonusTime = nowSafe()
+            return
+        end
+        if not Settings.jump.adaptiveHc then
+            return
+        end
+        local r = string.lower(tostring(reason or ""))
+        if not lastShotAir then
+            return
+        end
+        if hit then
+            bonus = math.max(0, bonus - 3)
+        elseif (r:find("spread", 1, true) or r:find("inacc", 1, true)) then
+            bonus = math.min(30, bonus + 6)
+        end
+        bonusTime = nowSafe()
+    end
+    JumpScout.bonus = function() return bonus end
+    JumpScout.groundBonus = function() return gBonus end
+
+    JumpScout.tick = function()
+        if not alive then
+            return
+        end
+        local cfg = Settings.jump
+        local t = nowSafe()
+        -- slow decay of the adaptive bonus (1 point every 3 s)
+        if ((bonus > 0) and ((t - bonusTime) >= 3)) then
+            bonus, bonusTime = bonus - 1, t
+        end
+        if ((gBonus > 0) and ((t - gBonusTime) >= 4)) then
+            gBonus, gBonusTime = gBonus - 1, t
+        end
+
+        local air = localAirborne()
+        JumpScout.inAir = air -- [autrophic 2.6] used by the LAND warning
+        local active = cfg.enabled and air and (not cfg.scoutOnly or holdingScout())
+        if not active then
+            airSince, blockedSince, jumpV0 = nil, nil, 0
+        end
+        JumpScout.active = active
+        local vy = verticalSpeed()
+        JumpScout.vy = vy
+        -- [autrophic 3.4] apex window relative to this jump's take-off speed
+        -- (games use different speed units; a fixed window fired too late)
+        if (active and finite(vy) and (vy > jumpV0)) then
+            jumpV0 = vy
+        end
+        local apexWin = math.max(cfg.apexWindow, jumpV0 * 0.45)
+        JumpScout.apexWin = apexWin
+        JumpScout.apex = (vy ~= nil) and (math.abs(vy) <= apexWin)
+        JumpScout.inaccuracy = readInaccuracy()
+
+        -- [autrophic 1.6] anti-defensive: the target just flicked (defensive DT) ->
+        -- hold fire a moment (hitchance 100). At most 0.2 s in a row, then 0.3 s free,
+        -- so an enemy who spams defensive can still be shot.
+        local defBlock = false
+        if (Settings.misc.antiDefensive and Resolver.targetDefAt and ((t - Resolver.targetDefAt) <= 0.06)) then
+            if (not JumpScout.defStart) then
+                JumpScout.defStart = t
+            end
+            if ((t - JumpScout.defStart) <= 0.2) then
+                defBlock = true
+            elseif ((t - JumpScout.defStart) > 0.5) then
+                JumpScout.defStart = t
+                defBlock = true
+            end
+        else
+            JumpScout.defStart = nil
+        end
+        JumpScout.defBlock = defBlock
+        if defBlock then
+            hcSlot.apply(100)
+            JumpScout.hitchance = 100
+        elseif (active and (cfg.airHitchanceOn or cfg.apexWait)) then
+            local hc
+            -- when is an air shot allowed? Smart = top of the jump OR accurate enough
+            local inacc = JumpScout.inaccuracy
+            local accOk = (accThr ~= nil) and finite(inacc) and ((inacc * distFactor()) <= accThr)
+            local apexOk = (vy == nil) or JumpScout.apex
+            local mode = cfg.waitMode
+            local allowed
+            if (mode == "Apex") then
+                allowed = apexOk
+            elseif (mode == "Accuracy") then
+                allowed = accOk or ((accThr == nil) and apexOk) -- nothing learned yet -> apex
+            else
+                allowed = apexOk or accOk
+            end
+            -- falling and the ground is close -> wait and shoot right on landing
+            local landing = false
+            if (cfg.landWait and (vy ~= nil) and (vy < -4)) then
+                local gd = groundDistance()
+                JumpScout.groundDist = gd
+                landing = (gd ~= nil) and (gd <= cfg.landDist)
+            else
+                JumpScout.groundDist = nil
+            end
+            -- [autrophic 3.2] never wait forever: after maxWait ms of waiting in
+            -- this jump (or 0.2 s of landing wait) the shot is allowed anyway
+            if (not airSince) then
+                airSince = t
+            end
+            local blockedNow = (not allowed) or landing
+            if blockedNow then
+                blockedSince = blockedSince or t
+            else
+                blockedSince = nil
+            end
+            if (landing and blockedSince and ((t - blockedSince) > 0.2) and allowed) then
+                landing = false
+            end
+            if (blockedSince and ((t - blockedSince) > (cfg.maxWait / 1000))) then
+                allowed, landing = true, false
+                JumpScout.forced = true
+            else
+                JumpScout.forced = false
+            end
+            JumpScout.landing = landing
+            JumpScout.allowed = allowed and not landing
+            if (cfg.apexWait and ((not allowed) or landing)) then
+                hc = 100 -- block the shot until a good moment
+            elseif cfg.airHitchanceOn then
+                hc = math.clamp(cfg.airHitchance + ((cfg.adaptiveHc and bonus) or 0), 0, 100)
+            end
+            if hc then
+                hcSlot.apply(hc)
+            else
+                hcSlot.release()
+            end
+            JumpScout.hitchance = hc
+        elseif (cfg.groundAdaptive and (gBonus > 0) and hcSlot.base() and not active) then
+            local hcG = math.clamp(hcSlot.base() + gBonus, 0, 100)
+            hcSlot.apply(hcG)
+            JumpScout.hitchance = hcG
+        else
+            hcSlot.release()
+            JumpScout.hitchance = nil
+        end
+
+        -- [rage 1.0] lethal min damage: the target has less HP than your min damage
+        -- -> lower it to his HP so any killing shot is allowed (restored after)
+        local lethalMd = nil
+        if Options.lethalMinDmg then
+            local hpT = Resolver.targetHp
+            if (finite(hpT) and Resolver.targetHpAt and ((t - Resolver.targetHpAt) <= 0.3)) then
+                local base = mdSlot.base()
+                local want = math.max(1, math.ceil(hpT))
+                if (finite(base) and (want < base)) then
+                    lethalMd = want
+                end
+            end
+        end
+        JumpScout.lethalMd = lethalMd
+        if (active and cfg.airMinDmgOn) then
+            local md = cfg.airMinDmg
+            if (lethalMd and (lethalMd < md)) then
+                md = lethalMd
+            end
+            mdSlot.apply(md)
+        elseif lethalMd then
+            mdSlot.apply(lethalMd)
+        else
+            mdSlot.release()
+        end
+    end
+
+    JumpScout.stop = function()
+        JumpScout.active = false
+        hcSlot.release()
+        mdSlot.release()
+    end
+
+    JumpScout.status = function()
+        local cfg = Settings.jump
+        if not cfg.enabled then
+            return "Jump scout: off"
+        end
+        local vy = (JumpScout.vy and string.format("%.1f", JumpScout.vy)) or "?"
+        local inacc = (JumpScout.inaccuracy and string.format("%.3f", JumpScout.inaccuracy)) or "?"
+        local hc = (JumpScout.hitchance and tostring(math.floor(JumpScout.hitchance + 0.5))) or "-"
+        local thr = (accThr and string.format("%.3f", accThr)) or "learning"
+        local rate = ((airShots > 0) and string.format("%d/%d (%d%%)", airHits, airShots, math.floor((airHits / airShots) * 100 + 0.5))) or "0/0"
+        local state = (JumpScout.landing and "WAIT LANDING") or ((JumpScout.active and ((JumpScout.allowed and "FIRE OK") or "waiting")) or "grounded")
+        local dist = JumpScout.targetDistance and JumpScout.targetDistance()
+        local distS = (dist and string.format(" | target %.0f st", dist)) or ""
+        return string.format("%s | vertical speed %s | apex %s\nhitchance %s | adaptive +%d | spread %s / ok below %s\nair hits %s%s%s", state, vy, (JumpScout.apex and "YES") or "no", hc, bonus, inacc, thr, rate, distS, (JumpScout.lethalMd and (" | lethal md " .. JumpScout.lethalMd)) or "")
+    end
+end
+
+-- ----------------------------------------------------------------------------
+-- KeyBus: one input.on_key_press registration per key name, many listeners
+-- (some APIs keep only the last callback per key)
+-- ----------------------------------------------------------------------------
+local KeyBus = {}
+do
+    local listeners, registered = {}, {}
+    KeyBus.on = function(nm, fn)
+        listeners[nm] = listeners[nm] or {}
+        table.insert(listeners[nm], fn)
+        if registered[nm] then
+            return true
+        end
+        if ((type(input) ~= "table") or (type(input.on_key_press) ~= "function")) then
+            return false
+        end
+        local ok = pcall(input.on_key_press, nm, function(...)
+            for _, f in ipairs(listeners[nm]) do
+                pcall(f, ...)
+            end
+        end)
+        registered[nm] = ok
+        return ok
+    end
+end
+
+-- ----------------------------------------------------------------------------
+-- Char: local character helpers that do not depend on a Roblox Humanoid
+-- (alive state comes from the game API first, like the original fatality script)
+-- ----------------------------------------------------------------------------
+do
+    Char.root = function()
+        local r = nil
+        pcall(function()
+            local ch = localPlayer.Character
+            if ch then
+                r = ch:FindFirstChild("HumanoidRootPart") or ch.PrimaryPart or ch:FindFirstChild("Torso") or ch:FindFirstChild("UpperTorso") or ch:FindFirstChild("Head")
+            end
+        end)
+        return r
+    end
+
+    Char.humanoid = function()
+        local h = nil
+        pcall(function()
+            local ch = localPlayer.Character
+            h = ch and ch:FindFirstChildOfClass("Humanoid")
+        end)
+        return h
+    end
+
+    -- the game's own idea of where you are (the Roblox Character can differ)
+    Char.gamePos = function()
+        if ((type(entity) == "table") and (type(entity.get_local_position) == "function")) then
+            local ok, p = pcall(entity.get_local_position)
+            if (ok and p ~= nil) then
+                local okX, x = pcall(function() return p.X + p.Y + p.Z end)
+                if (okX and finite(x)) then
+                    return p, "api"
+                end
+            end
+        end
+        local r = Char.root()
+        return (r and r.Position) or nil, "roblox"
+    end
+
+    Char.alive = function()
+        if (type(entity) == "table") then
+            if (type(entity.get_local_player) == "function") then
+                local okL, lp = pcall(entity.get_local_player)
+                if (okL and lp) then
+                    local okI, info = pcall(entity.get_info, lp)
+                    if (okI and (type(info) == "table") and (type(info.is_alive) == "boolean")) then
+                        return info.is_alive
+                    end
+                end
+            end
+            local ok0, info0 = pcall(entity.get_info, 0)
+            if (ok0 and (type(info0) == "table") and (type(info0.is_alive) == "boolean")) then
+                return info0.is_alive
+            end
+        end
+        local hum = Char.humanoid()
+        if hum then
+            local ok, hp = pcall(function() return hum.Health end)
+            return ok and finite(hp) and (hp > 0)
+        end
+        return Char.root() ~= nil
+    end
+
+    -- [3.8] cache for one tick: these are asked by many modules every tick
+    local rawAlive, rawPos = Char.alive, Char.gamePos
+    Char.alive = Cache.memo(function() return rawAlive() end, 0.01)
+    Char.gamePos = Cache.memo(function() return rawPos() end, 0.01)
+end
+
+-- ----------------------------------------------------------------------------
+-- Shots: detects your own shots from every source we can reach
+-- (ragebot event, mouse event/poll, Roblox Tool.Activated, ammo going down,
+-- other possible fire events). Listeners get one call per real shot.
+-- ----------------------------------------------------------------------------
+local Shots = {count = 0, lastVia = nil, lastAt = -1000, sources = {}}
+do
+    local listeners = {}
+    local uis = nil
+    pcall(function() uis = game:GetService("UserInputService") end)
+    local prevMouse = false
+    local toolConn, toolRef = nil, nil
+    local lastAmmo, lastWeapon = nil, nil
+
+    Shots.on = function(fn)
+        listeners[#listeners + 1] = fn
+    end
+
+    Shots.fire = function(via)
+        local t = nowSafe()
+        Shots.sources[via] = (Shots.sources[via] or 0) + 1
+        if ((t - Shots.lastAt) < 0.06) then
+            return -- same shot reported by another source
+        end
+        Shots.count, Shots.lastVia, Shots.lastAt = Shots.count + 1, via, t
+        for _, fn in ipairs(listeners) do
+            pcall(fn, via)
+        end
+    end
+
+    local function mousePolled()
+        if (type(input) == "table") then
+            for _, fname in ipairs({"is_mouse_down", "is_pointer_down", "is_held"}) do
+                if (type(input[fname]) == "function") then
+                    local ok, v = pcall(input[fname], 1)
+                    if (ok and (v == true)) then
+                        return true
+                    end
+                end
+            end
+        end
+        if uis then
+            local ok, v = pcall(function() return uis:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) end)
+            return ok and (v == true)
+        end
+        return false
+    end
+
+    -- Roblox mouse event (works when polling is blocked while the cursor is locked)
+    if uis then
+        pcall(function()
+            uis.InputBegan:Connect(function(inp)
+                if ((inp.UserInputType == Enum.UserInputType.MouseButton1) and not MenuState.open and Settings.snap.onClick) then
+                    Shots.fire("mouse event")
+                end
+            end)
+        end)
+    end
+
+    -- extra fire events some APIs have (unknown names are simply ignored)
+    Shots.hookEvents = function()
+        if ((type(client) ~= "table") or (type(client.set_event_callback) ~= "function")) then
+            return
+        end
+        for _, ev in ipairs({"weapon_fire", "player_fire", "shot_fired", "on_shot", "local_fire", "weapon_fired"}) do
+            pcall(client.set_event_callback, ev, function()
+                if alive then
+                    Shots.fire("event " .. ev)
+                end
+            end)
+        end
+    end
+
+    local function readAmmo()
+        if ((type(weapon) ~= "table") or (type(weapon.get_active) ~= "function")) then
+            return nil, nil
+        end
+        local ok, w = Cache.getWeapon()
+        if (not ok or (type(w) ~= "table")) then
+            return nil, nil
+        end
+        local id = tostring(w.id or w.name or "?")
+        for _, key in ipairs({"ammo", "clip", "ammo_clip", "clip_ammo", "bullets", "mag", "magazine", "rounds"}) do
+            if finite(w[key]) then
+                return w[key], id
+            end
+        end
+        return nil, id
+    end
+
+    Shots.tick = function()
+        if not alive then
+            return
+        end
+        -- mouse polling edge (menu closed only)
+        local md = Settings.snap.onClick and not MenuState.open and mousePolled()
+        if (md and not prevMouse) then
+            Shots.fire("mouse poll")
+        end
+        prevMouse = md
+
+        -- Roblox Tool.Activated on the tool you are holding
+        local tool = nil
+        pcall(function()
+            local ch = localPlayer.Character
+            tool = ch and ch:FindFirstChildOfClass("Tool")
+        end)
+        if (tool ~= toolRef) then
+            if toolConn then
+                pcall(function() toolConn:Disconnect() end)
+                toolConn = nil
+            end
+            toolRef = tool
+            if tool then
+                pcall(function()
+                    toolConn = tool.Activated:Connect(function()
+                        if (alive and not MenuState.open) then
+                            Shots.fire("tool")
+                        end
+                    end)
+                end)
+            end
+        end
+
+        -- ammo going down on the same weapon
+        local ammo, wid = readAmmo()
+        if (ammo and lastAmmo and (wid == lastWeapon) and (ammo < lastAmmo)) then
+            Shots.fire("ammo")
+        end
+        lastAmmo, lastWeapon = ammo, wid
+    end
+
+    Shots.describe = function()
+        if (Shots.count == 0) then
+            return "Shots seen: 0 - shoot once to test"
+        end
+        local parts = {}
+        for via, n in pairs(Shots.sources) do
+            parts[#parts + 1] = via .. "=" .. n
+        end
+        table.sort(parts)
+        return string.format("Shots seen: %d (last via %s, %.1f s ago)\n%s", Shots.count, tostring(Shots.lastVia), nowSafe() - Shots.lastAt, table.concat(parts, " "))
+    end
+end
+
+-- ----------------------------------------------------------------------------
+-- Keys: one place that reads keys every possible way (game API polling,
+-- game API press callbacks, Roblox input events, Roblox polling)
+-- ----------------------------------------------------------------------------
+local Keys = {}
+do
+    local uis = nil
+    pcall(function() uis = game:GetService("UserInputService") end)
+    -- [autrophic 2.0] "typing" only counts while a text field really has focus.
+    -- If the flag got stuck (focus events missing), all keybinds were dead.
+    local function typingNow()
+        if not MenuState.typing then
+            return false
+        end
+        if (not MenuState.open) then
+            MenuState.typing = false
+            return false
+        end
+        if uis then
+            local ok, f = pcall(function() return uis:GetFocusedTextBox() end)
+            if (ok and (f == nil)) then
+                MenuState.typing = false
+                return false
+            end
+        end
+        return true
+    end
+    Keys.typing = typingNow
+    local ALIASES = {
+        LeftAlt = {"LeftAlt", "Alt", "LAlt", "leftalt", "alt", "lalt", "LeftOption"},
+        RightAlt = {"RightAlt", "RAlt", "rightalt", "ralt", "AltGr"},
+        LeftShift = {"LeftShift", "Shift", "LShift", "leftshift", "shift"},
+        LeftControl = {"LeftControl", "Ctrl", "LCtrl", "Control", "leftcontrol", "ctrl"},
+        CapsLock = {"CapsLock", "Caps", "capslock"},
+        Mouse4 = {"Mouse4", "MouseButton4", "mouse4", "mb4", "M4", "XButton1", "xbutton1", "X1", "Side1", "Back"},
+        Mouse5 = {"Mouse5", "MouseButton5", "mouse5", "mb5", "M5", "XButton2", "xbutton2", "X2", "Side2", "Forward"}
+    }
+    local MOUSE_INDEX = {Mouse4 = 4, Mouse5 = 5}
+
+    -- side mouse buttons through the game API (Roblox itself does not report them)
+    local function mouseButtonDown(idx)
+        if (type(input) ~= "table") then
+            return false, nil
+        end
+        for _, fname in ipairs({"is_mouse_down", "is_held", "is_pointer_down"}) do
+            if (type(input[fname]) == "function") then
+                local ok, v = pcall(input[fname], idx)
+                if (ok and (v == true)) then
+                    return true, fname .. "(" .. idx .. ")"
+                end
+            end
+        end
+        return false, nil
+    end
+    local held, edges, bound, info = {}, {}, {}, {}
+    local lastAny = nil   -- {name, via, time}: last key seen from ANY source
+    local TEST_KEYS = {
+        "LeftAlt", "RightAlt", "Alt", "LAlt", "RAlt", "alt", "leftalt", "LeftOption", "Menu", "AltGr",
+        "LeftShift", "RightShift", "LeftControl", "RightControl", "Tab", "CapsLock", "Space", "Backquote",
+        "Q", "E", "R", "T", "F", "G", "Z", "X", "C", "V", "B", "N", "M",
+        "One", "Two", "Three", "Four", "Five", "F1", "F2", "F3", "F4", "Insert", "Home", "End", "Delete",
+        "Mouse4", "Mouse5", "MouseButton4", "MouseButton5", "mouse4", "mouse5", "XButton1", "XButton2", "M4", "M5"
+    }
+    local function seen(nm, via)
+        lastAny = {name = nm, via = via, time = nowSafe()}
+    end
+
+    local function names(k)
+        local list = ALIASES[k]
+        if list then
+            return list
+        end
+        return {k, string.lower(k)}
+    end
+
+    local lastEvent = {}
+    local function note(k, via)
+        -- holding a key makes some games repeat the press event (autorepeat).
+        -- Only a press after >= 0.6 s of silence counts as a NEW press.
+        if typingNow() then
+            return -- [rage 1.4] typing the clan tag must not trigger keybinds
+        end
+        local t = nowSafe()
+        local fresh = (lastEvent[k] == nil) or ((t - lastEvent[k]) >= 0.6)
+        lastEvent[k] = t
+        local prev = info[k] or {count = 0, repeats = 0}
+        if fresh then
+            edges[k] = (edges[k] or 0) + 1
+            prev.count = (prev.count or 0) + 1
+        else
+            prev.repeats = (prev.repeats or 0) + 1
+        end
+        prev.via = via
+        info[k] = prev
+    end
+
+    -- true while press events keep arriving (key is being held, seen via autorepeat)
+    Keys.eventHeld = function(k)
+        if typingNow() then
+            return false
+        end
+        return (lastEvent[k] ~= nil) and ((nowSafe() - lastEvent[k]) < 0.6)
+    end
+
+    -- Roblox input events (work even when polling does not)
+    if uis then
+        pcall(function()
+            uis.InputBegan:Connect(function(inp)
+                if (inp.UserInputType ~= Enum.UserInputType.Keyboard) then
+                    return
+                end
+                if typingNow() then
+                    return
+                end
+                local nm = tostring(inp.KeyCode):gsub("^Enum%.KeyCode%.", "")
+                held[nm] = true
+                note(nm, "roblox event")
+                seen(nm, "roblox event")
+            end)
+            uis.InputEnded:Connect(function(inp)
+                if (inp.UserInputType ~= Enum.UserInputType.Keyboard) then
+                    return
+                end
+                local nm = tostring(inp.KeyCode):gsub("^Enum%.KeyCode%.", "")
+                held[nm] = false
+            end)
+        end)
+    end
+
+    -- game API press callbacks, registered for every alias of the key
+    Keys.watch = function(k)
+        if (bound[k] or (type(input) ~= "table") or (type(input.on_key_press) ~= "function")) then
+            return
+        end
+        bound[k] = true
+        for _, nm in ipairs(names(k)) do
+            KeyBus.on(nm, function()
+                note(k, "api callback (" .. nm .. ")")
+            end)
+        end
+    end
+
+    Keys.down = function(k)
+        if typingNow() then
+            return false
+        end
+        if ((type(input) == "table") and (type(input.is_typing) == "function")) then
+            local okT, t = pcall(input.is_typing)
+            if (okT and t) then
+                return false
+            end
+        end
+        if held[k] then
+            return true
+        end
+        if MOUSE_INDEX[k] then
+            local d, via = mouseButtonDown(MOUSE_INDEX[k])
+            if d then
+                info[k] = info[k] or {count = 0}
+                info[k].poll = "api " .. via
+                return true
+            end
+        end
+        if ((type(input) == "table") and (type(input.is_key_down) == "function")) then
+            for _, nm in ipairs(names(k)) do
+                local ok, v = pcall(input.is_key_down, nm)
+                if (ok and (v == true)) then
+                    info[k] = info[k] or {count = 0}
+                    info[k].poll = "api is_key_down (" .. nm .. ")"
+                    return true
+                end
+            end
+        end
+        if (uis and Enum.KeyCode[k]) then
+            local ok, v = pcall(function() return uis:IsKeyDown(Enum.KeyCode[k]) end)
+            if (ok and (v == true)) then
+                info[k] = info[k] or {count = 0}
+                info[k].poll = "roblox IsKeyDown"
+                return true
+            end
+        end
+        return false
+    end
+
+    -- true once per press seen through callbacks/events since the last call
+    Keys.consume = function(k)
+        Keys.watch(k)
+        local n = edges[k] or 0
+        edges[k] = 0
+        return n > 0
+    end
+
+    -- key tester: register press callbacks for many names once, poll them while the menu is open
+    local testerOn = false
+    Keys.startTester = function()
+        if testerOn then
+            return
+        end
+        testerOn = true
+        if ((type(input) == "table") and (type(input.on_key_press) == "function")) then
+            for _, nm in ipairs(TEST_KEYS) do
+                KeyBus.on(nm, function() seen(nm, "api callback") end)
+            end
+        end
+    end
+    Keys.pollTester = function()
+        for _, idx in ipairs({4, 5}) do
+            local d, via = mouseButtonDown(idx)
+            if d then
+                seen("Mouse" .. idx, "api " .. via)
+            end
+        end
+        if ((type(input) ~= "table") or (type(input.is_key_down) ~= "function")) then
+            return
+        end
+        for _, nm in ipairs(TEST_KEYS) do
+            local ok, v = pcall(input.is_key_down, nm)
+            if (ok and (v == true)) then
+                seen(nm, "api is_key_down")
+            end
+        end
+    end
+    Keys.lastSeen = function()
+        if not lastAny then
+            return "Key tester: no key seen yet - press any key"
+        end
+        return string.format("Key tester: last key = %s (via %s, %.1f s ago)", lastAny.name, lastAny.via, nowSafe() - lastAny.time)
+    end
+
+    Keys.describe = function(k)
+        local i = info[k]
+        if not i then
+            return "never seen - press it"
+        end
+        return string.format("presses: %d (repeats ignored: %d) via %s%s", i.count or 0, i.repeats or 0, tostring(i.via or "polling"), (i.poll and (" | held via " .. i.poll)) or "")
+    end
+end
+
+-- ----------------------------------------------------------------------------
+-- Fake peek: hold (or toggle) the key -> packets are choked, so enemies keep
+-- seeing you behind cover. On your shot: shift ticks, unchoke and send the
+-- server ghost back to where the peek started (aa.force_teleport).
+-- Your own character is NOT moved (the game does not allow that).
+-- ----------------------------------------------------------------------------
+local GhostPeek = {active = false, phase = "off"}
+do
+    local owned = false
+    local startPos = nil
+    local shotPending = false
+    local lastFireAt = -100
+    local toggledOn, prevKey = false, false
+    local assistToggled, assistPrev = false, false
+    local assistUntil, assistHeldSeen = 0, false
+    local pressEdges = 0
+    local boundKeys = {}
+    local peekTick, resumeTick = 0, 0
+    local chokeLimitSet = nil
+    local nextChokeCheck = 0
+
+    local function bindKey(k)
+        if boundKeys[k] then
+            return
+        end
+        boundKeys[k] = true
+        KeyBus.on(k, function()
+            if (Settings.peek.key == k) then
+                pressEdges = pressEdges + 1
+            end
+        end)
+    end
+
+    local function keyHeld(k)
+        return Keys.down(k) or Keys.eventHeld(k)
+    end
+    GhostPeek.keyDown = keyHeld
+
+    local function dtCharged()
+        if ((type(rage) == "table") and (type(rage.is_double_tap_charged) == "function")) then
+            local ok, v = Cache.dtCharged()
+            return ok and (v == true)
+        end
+        return true
+    end
+
+    local function hasAA(name)
+        return (type(aa) == "table") and (type(aa[name]) == "function")
+    end
+
+    local function release()
+        if (owned and hasAA("reset")) then
+            aaReset()
+        end
+        owned = false
+        chokeLimitSet = nil
+        GhostPeek.active, startPos, shotPending = false, nil, false
+        GhostPeek.phase = "off"
+    end
+    GhostPeek.release = release
+
+    -- [rage 1.1] auto mode chokes less: a long choke while running made the
+    -- server pull you back (rubber-band)
+    local function chokeAmount(cfg)
+        if ((cfg.mode == "Auto") and GhostPeek.autoRunning) then
+            return math.min(cfg.choke, cfg.autoChoke)
+        end
+        return cfg.choke
+    end
+    GhostPeek.chokeAmount = chokeAmount
+
+    local function choke(cfg)
+        local t = nowSafe()
+        local amount = chokeAmount(cfg)
+        local need = (chokeLimitSet ~= amount)
+        if (not need and (t >= nextChokeCheck)) then
+            -- every 0.25 s verify nobody (built-in AA, reset) changed the limit
+            nextChokeCheck = t + 0.25
+            if hasAA("get_fake_lag_limit") then
+                local ok, cur = pcall(aa.get_fake_lag_limit)
+                need = ok and finite(cur) and (cur ~= amount)
+            end
+        end
+        if need then
+            if hasAA("override_fake_lag") then
+                pcall(aa.override_fake_lag, true)
+            end
+            if hasAA("override_fake_lag_limit") then
+                pcall(aa.override_fake_lag_limit, amount)
+            end
+            if hasAA("override_fake_lag_variability") then
+                pcall(aa.override_fake_lag_variability, 0)
+            end
+            chokeLimitSet = amount
+        end
+        owned = true
+    end
+
+    local function pauseChoke()
+        if hasAA("override_fake_lag") then
+            pcall(aa.override_fake_lag, false)
+        end
+        chokeLimitSet = nil
+    end
+
+    -- live choke progress for the indicator (0..1)
+    GhostPeek.chokeFill = function()
+        for _, nm in ipairs({"get_choked_ticks", "get_choke_ticks", "get_choked"}) do
+            if hasAA(nm) then
+                local ok, v = pcall(aa[nm])
+                if (ok and finite(v)) then
+                    return math.clamp(v / math.max(1, Settings.peek.choke), 0, 1), v
+                end
+            end
+        end
+        return nil, nil
+    end
+
+    local function sendGhost(cfg, target)
+        local okF, fresh = Cache.dtCharged(true)
+        if (cfg.shift and okF and fresh and (type(rage) == "table") and (type(rage.shift_ticks) == "function")) then
+            pcall(rage.shift_ticks, cfg.shiftTicks)
+        end
+        if hasAA("flush_choked") then
+            pcall(aa.flush_choked)
+        elseif hasAA("unchoke") then
+            pcall(aa.unchoke)
+        end
+        -- [rage 1.1] ghost back only when it is a real peek: not in auto (unless
+        -- allowed) and not when you already walked far away (server pulled you back)
+        local allow = cfg.teleport and target and hasAA("force_teleport")
+        if (allow and (cfg.mode == "Auto") and GhostPeek.autoRunning and not cfg.autoTeleport) then
+            allow = false
+            GhostPeek.lastSkip = "auto"
+        end
+        if allow then
+            local gp = Char.gamePos()
+            local okD, d = pcall(function() return (gp - target).Magnitude end)
+            if ((not gp) or (not okD) or (not finite(d)) or (d > cfg.maxBack)) then
+                allow = false
+                GhostPeek.lastSkip = (okD and finite(d) and string.format("too far %.0f st", d)) or "no position"
+            end
+        end
+        if allow then
+            pcall(aa.force_teleport, target)
+            GhostPeek.lastSkip = nil
+        end
+    end
+
+    -- [3.3] auto mode: start by itself when an enemy sees you now, or will see
+    -- you in a moment (your head moved forward by your current velocity)
+    local autoUntil, autoNext = 0, 0
+    local autoRunning, autoStarted, autoCooldown = false, 0, 0
+    GhostPeek.autoSeen = false
+    local function headPoint(leadSeconds)
+        local gp = Char.gamePos()
+        if not gp then
+            return nil
+        end
+        local ok, head = pcall(function() return gp + Vector3.new(0, 1.6, 0) end)
+        if not ok then
+            return nil
+        end
+        if (leadSeconds and (leadSeconds > 0) and (type(movement) == "table") and (type(movement.get_velocity) == "function")) then
+            local okV, v = pcall(movement.get_velocity)
+            if (okV and v ~= nil) then
+                local okP, ahead = pcall(function() return head + (Vector3.new(v.X, 0, v.Z) * leadSeconds) end)
+                if okP then
+                    head = ahead
+                end
+            end
+        end
+        return head
+    end
+    -- [3.5] robust visibility: Roblox raycast first (well defined), the game's
+    -- trace.line as a fallback; enemy head from several sources
+    GhostPeek.autoDiag = "not checked yet"
+    local function isVec(v)
+        if (v == nil) then
+            return false
+        end
+        local ok, x = pcall(function() return v.X + v.Y + v.Z end)
+        return ok and finite(x)
+    end
+
+    local function enemyHead(e)
+        if (type(entity) == "table") then
+            local tries = {
+                {"get_player_head_position", nil}, {"get_head_position", nil},
+                {"get_player_hitbox_position", "head"}, {"get_player_hitbox_position", "Head"},
+                {"get_hitbox_position", "head"}
+            }
+            for _, tr in ipairs(tries) do
+                local f = entity[tr[1]]
+                if (type(f) == "function") then
+                    local ok, v
+                    if tr[2] then
+                        ok, v = pcall(f, e, tr[2])
+                    else
+                        ok, v = pcall(f, e)
+                    end
+                    if (ok and isVec(v)) then
+                        return v, tr[1]
+                    end
+                end
+            end
+        end
+        local okC, head = pcall(function()
+            local ch = e.Character
+            local h = ch and (ch:FindFirstChild("Head") or ch:FindFirstChild("HumanoidRootPart"))
+            return h and h.Position
+        end)
+        if (okC and isVec(head)) then
+            return head, "character"
+        end
+        return nil, "none"
+    end
+
+    -- true = clear line of sight, false = blocked, nil = could not test
+    local function robloxLine(from, to, enemy)
+        local ok, res = pcall(function()
+            local params = RaycastParams.new()
+            params.FilterType = Enum.RaycastFilterType.Exclude
+            local ignore = {}
+            if localPlayer.Character then
+                ignore[#ignore + 1] = localPlayer.Character
+            end
+            local okE, ec = pcall(function() return enemy.Character end)
+            if (okE and ec) then
+                ignore[#ignore + 1] = ec
+            end
+            pcall(function() ignore[#ignore + 1] = workspace.CurrentCamera end)
+            params.FilterDescendantsInstances = ignore
+            local hit = workspace:Raycast(from, to - from, params)
+            if not hit then
+                return true
+            end
+            -- hits very close to the target count as "visible" (head edge)
+            return (hit.Position - to).Magnitude < 1.5
+        end)
+        if ok then
+            return res
+        end
+        return nil
+    end
+
+    local function apiLine(from, to)
+        if ((type(trace) ~= "table") or (type(trace.line) ~= "function")) then
+            return nil
+        end
+        local ok, r = pcall(trace.line, from, to)
+        if not ok then
+            return nil
+        end
+        if finite(r) then
+            return r >= 0.98
+        end
+        if (type(r) == "table") then
+            local f = r.fraction or r.frac or r.Fraction
+            if finite(f) then
+                return f >= 0.98
+            end
+            if (r.hit ~= nil) then
+                return not r.hit
+            end
+        end
+        return nil -- booleans are ambiguous (hit or visible?), do not guess
+    end
+
+    local function enemySees(point, range)
+        local okE, enemies = pcall(entity.get_enemies)
+        if (not okE or (type(enemies) ~= "table")) then
+            GhostPeek.autoDiag = "no enemy list"
+            return false
+        end
+        local checked, headSrc, raySrc = 0, "-", "-"
+        local seen = false
+        for _, e in ipairs(enemies) do
+            local okA, isAlive = pcall(entity.is_alive, e)
+            if (okA and isAlive) then
+                local ep, src = enemyHead(e)
+                headSrc = src
+                if ep then
+                    local okD, dist = pcall(function() return (ep - point).Magnitude end)
+                    if (okD and finite(dist) and (dist <= range)) then
+                        checked = checked + 1
+                        local vis = robloxLine(ep, point, e)
+                        raySrc = "roblox"
+                        if (vis == nil) then
+                            vis = apiLine(ep, point)
+                            raySrc = "trace"
+                        end
+                        if (vis == nil) then
+                            raySrc = "none"
+                        end
+                        if vis then
+                            seen = true
+                            break
+                        end
+                    end
+                end
+            end
+        end
+        GhostPeek.autoDiag = string.format("checked %d enemies | seen: %s | head: %s | ray: %s", checked, (seen and "YES") or "no", headSrc, raySrc)
+        return seen
+    end
+
+    GhostPeek.enemySees, GhostPeek.headPoint = enemySees, headPoint
+
+    local function autoWant(cfg)
+        local t = nowSafe()
+        if (t >= autoNext) then
+            autoNext = t + 0.05
+            local seen = false
+            local now = headPoint(nil)
+            if now then
+                seen = enemySees(now, cfg.autoRange)
+            end
+            if not seen then
+                local soon = headPoint(cfg.autoLead / 1000)
+                seen = (soon ~= nil) and enemySees(soon, cfg.autoRange)
+            end
+            GhostPeek.autoSeen = seen
+            if seen then
+                autoUntil = t + 0.5
+            end
+        end
+        return t < autoUntil
+    end
+
+    GhostPeek.onFire = function()
+        if GhostPeek.active then
+            shotPending = true
+        end
+    end
+    Shots.on(function() GhostPeek.onFire() end)
+
+    GhostPeek.tick = function()
+        if not alive then
+            return
+        end
+        local cfg = Settings.peek
+        local dead = (not Char.root()) or not Char.alive()
+        bindKey(cfg.key)
+        Keys.watch(cfg.key)
+        local kd = keyHeld(cfg.key)
+        local edges = pressEdges
+        pressEdges = 0
+        if (cfg.mode == "Toggle") then
+            if ((kd and not prevKey) or ((edges > 0) and not kd and not prevKey)) then
+                toggledOn = not toggledOn
+            end
+            if (not cfg.enabled or dead) then
+                toggledOn = false
+            end
+        else
+            toggledOn = false
+        end
+        prevKey = kd
+        -- [3.8] auto: start only while you are moving (peeking), at most
+        -- autoMax ms per peek, then a short pause -> no constant choke / lag
+        local autoOn = false
+        if ((cfg.mode == "Auto") and cfg.enabled and not dead and not kd) then
+            local t0 = nowSafe()
+            if (t0 >= autoCooldown) then
+                autoOn = autoWant(cfg)
+                if (autoOn and not autoRunning) then
+                    local speed = 0
+                    if ((type(movement) == "table") and (type(movement.get_speed) == "function")) then
+                        local okS, sp = pcall(movement.get_speed)
+                        speed = (okS and finite(sp) and sp) or 0
+                    end
+                    if (speed < cfg.autoMinSpeed) then
+                        autoOn = false
+                    else
+                        autoRunning, autoStarted = true, t0
+                    end
+                end
+                if (autoOn and autoRunning and ((t0 - autoStarted) > (cfg.autoMax / 1000))) then
+                    autoOn = false
+                    autoCooldown = t0 + 0.5
+                end
+            end
+            if not autoOn then
+                autoRunning = false
+            end
+        else
+            autoRunning = false
+        end
+        GhostPeek.autoRunning = autoRunning
+        local want = ((cfg.mode == "Toggle") and toggledOn) or ((cfg.mode == "Hold") and kd) or ((cfg.mode == "Auto") and (kd or autoOn))
+        -- [autrophic 2.3] Peek Assist link: the game's Peek Assist key (Q) moves you
+        -- out and back; while it is active, fake peek runs too
+        local assistOn = false
+        -- same key as fake peek itself -> the normal fake peek key handling already covers it
+        if (cfg.assistLink and cfg.enabled and not dead and (cfg.assistKey ~= cfg.key)) then
+            local ak = cfg.assistKey
+            Keys.watch(ak)
+            -- only REAL "held" polling here: the 0.6 s press-event window made it
+            -- switch off after a moment in games that only report the press
+            local akDown = Keys.down(ak)
+            local akEdge = Keys.consume(ak)
+            if (cfg.assistMode == "Toggle") then
+                if ((akDown and not assistPrev) or (akEdge and not akDown and not assistPrev)) then
+                    assistToggled = not assistToggled
+                end
+                assistOn = assistToggled
+            else
+                -- [autrophic 2.4] many games only report the PRESS of Q, not that
+                -- it is still held -> a press keeps fake peek on for assistTime,
+                -- holding (when the game reports it) extends it, a shot ends it soon
+                assistToggled = false
+                local tA = nowSafe()
+                if (akDown or akEdge) then
+                    assistUntil = math.max(assistUntil, tA + (cfg.assistTime / 1000))
+                end
+                -- the game DOES report holding -> letting go ends it at once
+                if (assistPrev and not akDown and assistHeldSeen) then
+                    assistUntil = 0
+                end
+                if akDown then
+                    assistHeldSeen = true
+                elseif (tA >= assistUntil) then
+                    assistHeldSeen = false
+                end
+                if (((tA - lastFireAt) < 0.05) and not akDown) then
+                    assistUntil = math.min(assistUntil, tA + 0.3) -- the game brings you back after the shot
+                end
+                assistOn = akDown or (tA < assistUntil)
+            end
+            assistPrev = akDown
+        else
+            assistToggled, assistPrev, assistUntil = false, false, 0
+        end
+        GhostPeek.assistOn = assistOn
+        want = want or assistOn or (GhostPeek.landWant == true) -- [autrophic 2.6] land warning
+        local on = cfg.enabled and not dead and want
+        -- [autrophic 2.2] why it is (not) running, shown in Diagnostics + indicator
+        local okA, aliveNow = pcall(Char.alive)
+        GhostPeek.dead = dead
+        GhostPeek.why = string.format("key %s: %s%s | alive: %s | body: %s | enabled: %s",
+            cfg.key, (kd and "HELD") or ((edges > 0) and "pressed") or "up",
+            (cfg.assistLink and (" | assist " .. cfg.assistKey .. ": " .. ((GhostPeek.assistOn and "ON") or "off"))) or "",
+            (okA and tostring(aliveNow)) or "?", (Char.root() and "yes") or "NO", tostring(cfg.enabled))
+
+        if not on then
+            if (owned or GhostPeek.active) then
+                release()
+            end
+            return
+        end
+
+        if not GhostPeek.active then
+            GhostPeek.active = true
+            startPos = Char.gamePos()
+            shotPending = false
+        end
+
+        if (cfg.needDt and not dtCharged()) then
+            GhostPeek.phase = "waiting DT"
+            if (owned and hasAA("reset")) then
+                aaReset()
+                owned = false
+            end
+            return
+        end
+
+        local t = nowSafe()
+        peekTick = peekTick + 1
+        if shotPending then
+            shotPending = false
+            sendGhost(cfg, startPos)
+            lastFireAt = t
+            resumeTick = peekTick + 2 -- let the shot and the ghost update go out
+            pauseChoke()
+        end
+        if (peekTick >= resumeTick) then
+            choke(cfg)
+        end
+        GhostPeek.phase = (((t - lastFireAt) < 1.5) and "shot") or "peeking"
+    end
+
+    GhostPeek.status = function()
+        if not Settings.peek.enabled then
+            return "Fake peek: off"
+        end
+        return "Fake peek: " .. GhostPeek.phase .. " | " .. string.lower(Settings.peek.mode) .. " " .. Settings.peek.key .. " | DT " .. ((dtCharged() and "charged") or "not charged")
+    end
+
+    -- indicator above the crosshair + ring where the ghost goes back to
+    local indGui, indTitle, indState, indBar = nil, nil, nil, nil
+    local indBox, indBarBg = nil, nil
+    local ring, ringFor = nil, nil
+    local GREEN = Color3.fromRGB(110, 235, 130)
+    local YELLOW = Color3.fromRGB(245, 205, 80)
+    local WHITE = Color3.fromRGB(245, 245, 255)
+    local GREY = Color3.fromRGB(150, 152, 170)
+    local RED = Color3.fromRGB(240, 80, 80)
+
+    local function buildInd()
+        local pg = nil
+        pcall(function() pg = localPlayer:FindFirstChildOfClass("PlayerGui") or localPlayer:WaitForChild("PlayerGui", 3) end)
+        if not pg then
+            pcall(function() pg = game:GetService("CoreGui") end)
+        end
+        indGui = Instance.new("ScreenGui")
+        indGui.Name = "pbx_peek"
+        indGui.ResetOnSpawn = false
+        indGui.IgnoreGuiInset = true
+        indGui.DisplayOrder = 40001
+        indGui.Parent = pg
+        local box = Instance.new("Frame")
+        box.BackgroundTransparency = 1
+        box.AnchorPoint = Vector2.new(0.5, 1)
+        box.Position = UDim2.new(0.5, 0, 0.5, -22)
+        box.Size = UDim2.new(0, 200, 0, 42)
+        box.Parent = indGui
+        indBox = box
+        indTitle = Instance.new("TextLabel")
+        indTitle.BackgroundTransparency = 1
+        indTitle.Size = UDim2.new(1, 0, 0, 18)
+        indTitle.Font = Enum.Font.GothamBlack
+        indTitle.TextSize = 16
+        indTitle.TextStrokeTransparency = 0.2
+        indTitle.Text = "FAKE PEEK"
+        indTitle.Parent = box
+        indState = Instance.new("TextLabel")
+        indState.BackgroundTransparency = 1
+        indState.Position = UDim2.new(0, 0, 0, 18)
+        indState.Size = UDim2.new(1, 0, 0, 14)
+        indState.Font = Enum.Font.GothamBold
+        indState.TextSize = 11
+        indState.TextStrokeTransparency = 0.3
+        indState.TextColor3 = WHITE
+        indState.Parent = box
+        local barBg = Instance.new("Frame")
+        barBg.BorderSizePixel = 0
+        barBg.BackgroundColor3 = Color3.fromRGB(20, 20, 28)
+        barBg.BackgroundTransparency = 0.2
+        barBg.Position = UDim2.new(0, 40, 0, 35)
+        barBg.Size = UDim2.new(1, -80, 0, 4)
+        barBg.Parent = box
+        indBarBg = barBg
+        indBar = Instance.new("Frame")
+        indBar.BorderSizePixel = 0
+        indBar.Size = UDim2.new(1, 0, 1, 0)
+        indBar.Parent = barBg
+    end
+
+    local function groundBelow(pos)
+        local y = pos.Y - 3
+        pcall(function()
+            local params = RaycastParams.new()
+            params.FilterType = Enum.RaycastFilterType.Exclude
+            params.FilterDescendantsInstances = {localPlayer.Character}
+            local hit = workspace:Raycast(pos, Vector3.new(0, -12, 0), params)
+            if hit then
+                y = hit.Position.Y
+            end
+        end)
+        return Vector3.new(pos.X, y + 0.05, pos.Z)
+    end
+
+    local function updateRing(show, color)
+        local sp = startPos
+        if (not show or not sp) then
+            if ring then
+                setp(ring, "Transparency", 1)
+            end
+            ringFor = nil
+            return
+        end
+        if not ring then
+            pcall(function()
+                ring = Instance.new("Part")
+                ring.Name = "pbx_peek_ring"
+                ring.Shape = Enum.PartType.Cylinder
+                ring.Size = Vector3.new(0.08, 4, 4)
+                ring.Anchored = true
+                ring.CanCollide = false
+                ring.CanQuery = false
+                ring.CanTouch = false
+                ring.CastShadow = false
+                ring.Material = Enum.Material.Neon
+                ring.Transparency = 1
+                ring.Parent = workspace.CurrentCamera
+            end)
+        end
+        if ring then
+            pcall(function()
+                if (ringFor ~= sp) then
+                    ringFor = sp
+                    ring.CFrame = CFrame.new(groundBelow(sp)) * CFrame.Angles(0, 0, math.rad(90))
+                end
+                setp(ring, "Color", color)
+                setp(ring, "Transparency", 0.45)
+            end)
+        end
+    end
+
+    GhostPeek.paint = function()
+        local cfg = Settings.peek
+        local ph = GhostPeek.phase
+        local show = cfg.enabled and cfg.indicator
+        if (show and not indGui) then
+            pcall(buildInd)
+        end
+        local t = nowSafe()
+        local color, state, fill = IndStyle.color(), "", 1
+        if (Settings.snap.enabled and (Settings.snap.key == cfg.key)) then
+            color, state = RED, "KEY CONFLICT: ghost bait also on " .. cfg.key
+        elseif ((ph == "off") and GhostPeek.dead) then
+            color, state, fill = RED, "no character found (dead?) - see Diagnostics", 0
+        elseif ((ph == "off") and (cfg.mode == "Auto")) then
+            color, state, fill = GREY, "ready - auto (starts when an enemy can see you)", 0
+        elseif (ph == "off") then
+            color, state, fill = GREY, "ready - " .. string.lower(cfg.mode) .. " " .. cfg.key, 0
+        elseif (ph == "waiting DT") then
+            local blink = (math.floor(t * 4) % 2) == 0
+            color, state, fill = YELLOW, "waiting for DT", (blink and 1) or 0.35
+        elseif (ph == "shot") then
+            color, state, fill = WHITE, "SHOT - ghost sent back", 1 - math.clamp((t - lastFireAt) / 1.5, 0, 1)
+        else
+            local f, n = GhostPeek.chokeFill()
+            color, state = GREEN, "peeking - choked " .. ((n and tostring(math.floor(n + 0.5))) or "?") .. " / " .. tostring(chokeAmount(cfg)) .. "t"
+            fill = f or 1
+        end
+        if indGui then
+            setp(indGui, "Enabled", show)
+            if show then
+                IndStyle.apply(indBox, -22, {{indTitle, 16, "title"}, {indState, 11, "text", 18}, {indBarBg, 0, "bar", 35}})
+                setp(indTitle, "TextColor3", color)
+                setp(indState, "Text", state)
+                setp(indBar, "BackgroundColor3", color)
+                setp(indBar, "Size", UDim2.new(math.floor(math.clamp(fill, 0, 1) * 50 + 0.5) / 50, 0, 1, 0))
+            end
+        end
+        updateRing(show and (ph ~= "off") and cfg.ring, color)
+    end
+
+    GhostPeek.destroy = function()
+        release()
+        if indGui then
+            pcall(function() indGui:Destroy() end)
+            indGui = nil
+        end
+        if ring then
+            pcall(function() ring:Destroy() end)
+            ring = nil
+        end
+    end
+end
+
+-- ----------------------------------------------------------------------------
+-- Ghost bait: press the key to mark a spot (green ring). On your next shot the
+-- server ghost is sent to that spot (aa.force_teleport), so enemies see you there
+-- while you stay where you are. Your own character is NOT moved.
+-- ----------------------------------------------------------------------------
+local DtSnap = {phase = "off"}
+do
+    local mark = nil
+    local prevKey = false
+    local shotAt = nil
+    local myTick = 0
+    local lastPressT = nil
+    local chokeOwned = false
+    local flashText, flashUntil, flashColor = nil, 0, nil
+    local VIOLET = Color3.fromRGB(170, 120, 255)
+    local GREEN = Color3.fromRGB(110, 235, 130)
+    local RED = Color3.fromRGB(240, 80, 80)
+    local YELLOW = Color3.fromRGB(245, 205, 80)
+    local GREY = Color3.fromRGB(150, 152, 170)
+
+    local function dtCharged()
+        if ((type(rage) == "table") and (type(rage.is_double_tap_charged) == "function")) then
+            local ok, v = Cache.dtCharged()
+            return ok and (v == true)
+        end
+        return true
+    end
+
+    local function flash(text, color)
+        flashText, flashColor, flashUntil = text, color, nowSafe() + 2.5
+    end
+
+    -- while a spot is marked: choke packets so the ghost stays behind
+    local function updateChoke(want)
+        if (type(aa) ~= "table") then
+            return
+        end
+        if want then
+            if (type(aa.override_fake_lag) == "function") then pcall(aa.override_fake_lag, true) end
+            if (type(aa.override_fake_lag_limit) == "function") then pcall(aa.override_fake_lag_limit, 14) end
+            if (type(aa.override_fake_lag_variability) == "function") then pcall(aa.override_fake_lag_variability, 0) end
+            chokeOwned = true
+        elseif chokeOwned then
+            chokeOwned = false
+            if (not GhostPeek.active and (type(aa.reset) == "function")) then
+                aaReset()
+            end
+        end
+    end
+
+    local function distance()
+        local gp = Char.gamePos()
+        if (not gp or not mark) then
+            return nil
+        end
+        return (gp - mark).Magnitude
+    end
+    DtSnap.distance = distance
+    DtSnap.getMark = function() return mark end
+
+    local markedAt = 0
+    local function doMark()
+        local gp = Char.gamePos()
+        if gp then
+            mark, markedAt = gp, nowSafe()
+            flash("MARKED", VIOLET)
+        end
+    end
+
+    local function doBait()
+        local cfg = Settings.snap
+        if not mark then
+            return
+        end
+        local d = distance() or 0
+        if (d > cfg.maxDist) then
+            flash(string.format("TOO FAR (%.0f > %d)", d, cfg.maxDist), RED)
+            return
+        end
+        if (cfg.needDt and not dtCharged()) then
+            flash("NO DT - bait not sent", YELLOW)
+            return
+        end
+        if (cfg.shift and (type(rage) == "table") and (type(rage.shift_ticks) == "function")) then
+            pcall(rage.shift_ticks, cfg.shiftTicks)
+        end
+        if (type(aa) == "table") then
+            if (type(aa.unchoke) == "function") then
+                pcall(aa.unchoke)
+            end
+            if (type(aa.force_teleport) == "function") then
+                pcall(aa.force_teleport, mark)
+            end
+        end
+        flash(string.format("BAIT SENT - ghost on mark (%.0f st)", d), GREEN)
+        mark = nil
+    end
+
+    DtSnap.tick = function()
+        if not alive then
+            return
+        end
+        local cfg = Settings.snap
+        if (not cfg.enabled or not Char.alive() or not Char.root()) then
+            mark, prevKey, shotAt = nil, false, nil
+            DtSnap.phase = (cfg.enabled and "waiting for character") or "off"
+            updateChoke(false)
+            return
+        end
+        local evPress = Keys.consume(cfg.key)
+        local kd = GhostPeek.keyDown(cfg.key)
+        local pressed = (kd and not prevKey) or (evPress and not kd and not prevKey)
+        local released = (not kd) and prevKey
+        if (evPress and kd and prevKey) then
+            pressed = false
+        end
+        local nowT = nowSafe()
+        if (pressed and lastPressT and ((nowT - lastPressT) <= 0.15)) then
+            pressed = false
+        elseif pressed then
+            lastPressT = nowT
+        end
+        prevKey = kd
+        if (cfg.markMode == "Hold to mark") then
+            if pressed then
+                doMark()
+            elseif released then
+                mark, shotAt = nil, nil
+            end
+        elseif pressed then
+            if mark then
+                mark, shotAt = nil, nil
+                flash("cancelled", GREY)
+            else
+                doMark()
+            end
+        end
+
+        -- [rage 1.1] a forgotten mark must not fire much later: it expires after
+        -- markTime seconds and as soon as you walk out of range
+        if (mark and not shotAt) then
+            local dd = distance()
+            if ((cfg.markMode ~= "Hold to mark") and ((nowT - markedAt) > cfg.markTime)) then
+                mark = nil
+                flash("mark expired", GREY)
+            elseif (dd and (dd > cfg.maxDist)) then
+                mark = nil
+                flash("mark cleared (too far)", GREY)
+            end
+        end
+
+        -- send the bait one tick after the shot so the shot itself still goes out
+        myTick = myTick + 1
+        if (mark and shotAt and (myTick > shotAt)) then
+            shotAt = nil
+            doBait()
+        end
+        DtSnap.phase = (mark and "marked") or "ready"
+        updateChoke((mark ~= nil) and cfg.chokeMarked and not GhostPeek.active)
+    end
+
+    DtSnap.onShot = function()
+        if (Settings.snap.enabled and mark and not shotAt) then
+            shotAt = myTick
+        end
+    end
+    Shots.on(function() DtSnap.onShot() end)
+
+    DtSnap.status = function()
+        local cfg = Settings.snap
+        if not cfg.enabled then
+            return "Ghost bait: off"
+        end
+        local d = distance()
+        local dist = (d and string.format(" | %.0f / %d st", d, cfg.maxDist)) or ""
+        return "Ghost bait: " .. DtSnap.phase .. dist .. " | DT " .. ((dtCharged() and "charged") or "not charged")
+    end
+
+    -- indicator + green glowing ring on the marked spot
+    local gui, title, state = nil, nil, nil
+    local snapBox = nil
+    local ring, glow, light, ringFor = nil, nil, nil, nil
+    local GLOW = Color3.fromRGB(60, 255, 110)
+
+    local function build()
+        local pg = nil
+        pcall(function() pg = localPlayer:FindFirstChildOfClass("PlayerGui") or localPlayer:WaitForChild("PlayerGui", 3) end)
+        if not pg then
+            pcall(function() pg = game:GetService("CoreGui") end)
+        end
+        gui = Instance.new("ScreenGui")
+        gui.Name = "pbx_snap"
+        gui.ResetOnSpawn = false
+        gui.IgnoreGuiInset = true
+        gui.DisplayOrder = 40002
+        gui.Parent = pg
+        local box = Instance.new("Frame")
+        box.BackgroundTransparency = 1
+        box.AnchorPoint = Vector2.new(0.5, 1)
+        box.Position = UDim2.new(0.5, 0, 0.5, -70)
+        box.Size = UDim2.new(0, 240, 0, 32)
+        box.Parent = gui
+        snapBox = box
+        title = Instance.new("TextLabel")
+        title.BackgroundTransparency = 1
+        title.Size = UDim2.new(1, 0, 0, 16)
+        title.Font = Enum.Font.GothamBlack
+        title.TextSize = 14
+        title.TextStrokeTransparency = 0.2
+        title.Text = "GHOST BAIT"
+        title.Parent = box
+        state = Instance.new("TextLabel")
+        state.BackgroundTransparency = 1
+        state.Position = UDim2.new(0, 0, 0, 16)
+        state.Size = UDim2.new(1, 0, 0, 14)
+        state.Font = Enum.Font.GothamBold
+        state.TextSize = 11
+        state.TextStrokeTransparency = 0.3
+        state.TextColor3 = Color3.fromRGB(245, 245, 255)
+        state.Parent = box
+    end
+
+    local function updateRing(show)
+        if (not show or not mark) then
+            if ring then
+                setp(ring, "Transparency", 1)
+                setp(glow, "Transparency", 1)
+                setp(light, "Enabled", false)
+            end
+            ringFor = nil
+            return
+        end
+        if not ring then
+            pcall(function()
+                local function disc(name, size)
+                    local d = Instance.new("Part")
+                    d.Name = name
+                    d.Shape = Enum.PartType.Cylinder
+                    d.Size = Vector3.new(0.06, size, size)
+                    d.Anchored = true
+                    d.CanCollide = false
+                    d.CanQuery = false
+                    d.CanTouch = false
+                    d.CastShadow = false
+                    d.Material = Enum.Material.Neon
+                    d.Color = GLOW
+                    d.Transparency = 1
+                    d.Parent = workspace.CurrentCamera
+                    return d
+                end
+                ring = disc("pbx_snap_ring", 3.2)
+                glow = disc("pbx_snap_glow", 6)
+                light = Instance.new("PointLight")
+                light.Color = GLOW
+                light.Brightness = 3
+                light.Range = 10
+                light.Shadows = false
+                light.Enabled = false
+                light.Parent = ring
+            end)
+        end
+        if ring then
+            pcall(function()
+                if (ringFor ~= mark) then
+                    ringFor = mark
+                    local y = mark.Y - 3
+                    pcall(function()
+                        local params = RaycastParams.new()
+                        params.FilterType = Enum.RaycastFilterType.Exclude
+                        params.FilterDescendantsInstances = {localPlayer.Character}
+                        local hit = workspace:Raycast(mark, Vector3.new(0, -12, 0), params)
+                        if hit then
+                            y = hit.Position.Y
+                        end
+                    end)
+                    local flat = CFrame.Angles(0, 0, math.rad(90))
+                    ring.CFrame = CFrame.new(Vector3.new(mark.X, y + 0.07, mark.Z)) * flat
+                    glow.CFrame = CFrame.new(Vector3.new(mark.X, y + 0.05, mark.Z)) * flat
+                end
+                -- pulse in 0.03 steps: far fewer property writes, same look
+                local pulse = 0.5 + (0.5 * math.sin(nowSafe() * 5))
+                setp(ring, "Transparency", math.floor((0.15 + (pulse * 0.15)) * 33 + 0.5) / 33)
+                setp(glow, "Transparency", math.floor((0.7 + (pulse * 0.15)) * 33 + 0.5) / 33)
+                setp(light, "Enabled", true)
+            end)
+        end
+    end
+
+    DtSnap.paint = function()
+        local cfg = Settings.snap
+        local show = cfg.enabled and cfg.indicator
+        if (show and not gui) then
+            pcall(build)
+        end
+        local t = nowSafe()
+        local color, text = GREY, "ready - " .. (((cfg.markMode == "Hold to mark") and "hold ") or "press ") .. cfg.key .. " to mark"
+        if (DtSnap.phase == "waiting for character") then
+            text = "waiting for character"
+        end
+        if (t < flashUntil) then
+            color, text = flashColor, flashText
+        elseif mark then
+            local d = distance() or 0
+            local over = d > cfg.maxDist
+            local noDt = cfg.needDt and not dtCharged()
+            color = (over and RED) or (noDt and YELLOW) or VIOLET
+            text = string.format("marked | %.0f / %d st | shoot to send bait", d, cfg.maxDist) .. ((over and " - too far") or "") .. ((noDt and " - no DT") or "")
+        end
+        if gui then
+            setp(gui, "Enabled", show)
+            if show then
+                IndStyle.apply(snapBox, -70, {{title, 14, "title"}, {state, 11, "text", 16}})
+                setp(title, "TextColor3", color)
+                setp(state, "Text", text)
+            end
+        end
+        updateRing(cfg.enabled and cfg.ring)
+    end
+
+    DtSnap.destroy = function()
+        mark = nil
+        pcall(updateChoke, false)
+        if gui then
+            pcall(function() gui:Destroy() end)
+            gui = nil
+        end
+        if ring then
+            pcall(function() ring:Destroy() end)
+            ring = nil
+        end
+        if glow then
+            pcall(function() glow:Destroy() end)
+            glow = nil
+        end
+    end
+end
+
+-- ----------------------------------------------------------------------------
+-- Rapid DT: on every shot with a charged double tap, the shift is forced right
+-- away so the second bullet leaves immediately. The game API has no fire-rate
+-- control, so double tap is the fastest the game allows.
+-- ----------------------------------------------------------------------------
+local RapidDT = {shifts = 0, last = "-"}
+do
+    local lastShiftAt = -100
+
+    local function rageFn(name)
+        return (type(rage) == "table") and (type(rage[name]) == "function") and rage[name] or nil
+    end
+
+    local function charged(fresh)
+        local ok, v = Cache.dtCharged(fresh)
+        if ok then
+            return v == true
+        end
+        local f = rageFn("is_dt_charged")
+        if f then
+            local ok2, v2 = pcall(f)
+            return ok2 and (v2 == true)
+        end
+        return false
+    end
+
+    local function shifting()
+        local f = rageFn("is_double_tap_shifting") or rageFn("is_dt_shifting")
+        if f then
+            local ok, v = pcall(f)
+            return ok and (v == true)
+        end
+        return false
+    end
+
+    -- 0..1 charge for the indicator (the API may report 0..1, 0..100 or ticks)
+    RapidDT.charge = function()
+        if charged() then
+            return 1
+        end
+        local f = rageFn("get_double_tap_charge") or rageFn("get_dt_charge")
+        if f then
+            local ok, v = pcall(f)
+            if (ok and finite(v)) then
+                if (v <= 1) then
+                    return math.clamp(v, 0, 1)
+                elseif (v <= 16) then
+                    return math.clamp(v / math.max(1, Settings.rapid.shiftTicks), 0, 1)
+                end
+                return math.clamp(v / 100, 0, 1)
+            end
+        end
+        return nil
+    end
+
+    local function isSniper()
+        if ((type(weapon) ~= "table") or (type(weapon.get_active) ~= "function")) then
+            return false
+        end
+        local ok, w = Cache.getWeapon(true)
+        if (not ok or (type(w) ~= "table")) then
+            return false
+        end
+        local low = string.lower(tostring(w.name or w.id or ""))
+        return (low:find("ssg", 1, true) ~= nil) or (low:find("awp", 1, true) ~= nil) or (low:find("scout", 1, true) ~= nil)
+    end
+
+    RapidDT.onShot = function(via)
+        local cfg = Settings.rapid
+        if (not alive or not cfg.enabled) then
+            return
+        end
+        local t = nowSafe()
+        if ((t - lastShiftAt) < 0.1) then
+            RapidDT.last = "skipped: same shot"
+            return
+        end
+        if GhostPeek.active then
+            RapidDT.last = "skipped: fake peek shifts itself"
+            return
+        end
+        if (cfg.skipSnipers and isSniper()) then
+            RapidDT.last = "skipped: sniper"
+            return
+        end
+        if not charged(true) then
+            RapidDT.last = "skipped: DT not charged"
+            return
+        end
+        if shifting() then
+            RapidDT.last = "skipped: already shifting"
+            return
+        end
+        local ok = false
+        local fs = rageFn("force_shift")
+        if fs then
+            ok = pcall(fs, cfg.shiftTicks)
+            if not ok then
+                ok = pcall(fs)
+            end
+        end
+        if not ok then
+            local st = rageFn("shift_ticks")
+            if st then
+                ok = pcall(st, cfg.shiftTicks)
+            end
+        end
+        if ok then
+            lastShiftAt = t
+            RapidDT.shifts = RapidDT.shifts + 1
+            RapidDT.last = "shifted " .. cfg.shiftTicks .. "t (" .. tostring(via) .. ")"
+        else
+            RapidDT.last = "no shift function in the API"
+        end
+    end
+    Shots.on(function(via) RapidDT.onShot(via) end)
+
+    RapidDT.status = function()
+        if not Settings.rapid.enabled then
+            return "Rapid DT: off"
+        end
+        local c = RapidDT.charge()
+        local cs = (c and string.format("%d%%", math.floor(c * 100 + 0.5))) or "?"
+        return string.format("Rapid DT: charge %s | forced %d | %s", cs, RapidDT.shifts, RapidDT.last)
+    end
+end
+
+-- ----------------------------------------------------------------------------
+-- Misc: hitsound + DEF WAIT indicator. Hit / miss log lives in the resolver,
+-- anti-defensive in JumpScout.
+-- ----------------------------------------------------------------------------
+local Misc = {}
+do
+    local jsIndicator
+
+    local gui, lbl, lastText = nil, nil, nil
+    local function indicator(text, big)
+        if lbl then
+            IndStyle.apply(lbl, 34, {{lbl, (big and 26) or 12, (big and "title") or "text"}})
+        end
+        local keyText = text .. ((big and "!") or "")
+        if (keyText == lastText) then
+            return
+        end
+        lastText = keyText
+        if (text == "") then
+            if gui then
+                gui.Enabled = false
+            end
+            return
+        end
+        if not gui then
+            pcall(function()
+                local pg = localPlayer:FindFirstChildOfClass("PlayerGui") or game:GetService("CoreGui")
+                gui = Instance.new("ScreenGui")
+                gui.Name = "atr_ovr"
+                gui.ResetOnSpawn = false
+                gui.IgnoreGuiInset = true
+                gui.DisplayOrder = 40003
+                gui.Parent = pg
+                lbl = Instance.new("TextLabel")
+                lbl.BackgroundTransparency = 1
+                lbl.AnchorPoint = Vector2.new(0.5, 0)
+                lbl.Position = UDim2.new(0.5, 0, 0.5, 34)
+                lbl.Size = UDim2.new(0, 240, 0, 16)
+                lbl.Font = Enum.Font.GothamBold
+                lbl.TextSize = 12
+                lbl.TextStrokeTransparency = 0.3
+                lbl.TextColor3 = colorOf(Settings.ui.accent)
+                lbl.Parent = gui
+            end)
+        end
+        if (gui and lbl) then
+            gui.Enabled = true
+            lbl.Text = text
+            pcall(function()
+                lbl.Size = UDim2.new(0, 260, 0, (big and 30) or 16)
+                lbl.TextColor3 = (big and Color3.fromRGB(255, 70, 90)) or IndStyle.color()
+            end)
+            IndStyle.apply(lbl, 34, {{lbl, (big and 26) or 12, (big and "title") or "text"}})
+        end
+    end
+
+    -- [autrophic 3.5] jump scout indicator (separate small line under the others)
+    local jsGui, jsLbl, jsLast = nil, nil, nil
+    local function jsSet(text, color)
+        if jsLbl then
+            IndStyle.apply(jsLbl, 66, {{jsLbl, 12, "text"}})
+        end
+        local k = text .. tostring(color)
+        if (k == jsLast) then
+            return
+        end
+        jsLast = k
+        if (text == "") then
+            if jsGui then
+                jsGui.Enabled = false
+            end
+            return
+        end
+        if not jsGui then
+            pcall(function()
+                local pg = localPlayer:FindFirstChildOfClass("PlayerGui") or game:GetService("CoreGui")
+                jsGui = Instance.new("ScreenGui")
+                jsGui.Name = "atr_js"
+                jsGui.ResetOnSpawn = false
+                jsGui.IgnoreGuiInset = true
+                jsGui.DisplayOrder = 40003
+                jsGui.Parent = pg
+                jsLbl = Instance.new("TextLabel")
+                jsLbl.BackgroundTransparency = 1
+                jsLbl.AnchorPoint = Vector2.new(0.5, 0)
+                jsLbl.Position = UDim2.new(0.5, 0, 0.5, 66)
+                jsLbl.Size = UDim2.new(0, 260, 0, 16)
+                jsLbl.Font = Enum.Font.GothamBold
+                jsLbl.TextSize = 12
+                jsLbl.TextStrokeTransparency = 0.3
+                jsLbl.Parent = jsGui
+            end)
+        end
+        if (jsGui and jsLbl) then
+            jsGui.Enabled = true
+            jsLbl.Text = text
+            jsLbl.TextColor3 = color
+            IndStyle.apply(jsLbl, 66, {{jsLbl, 12, "text"}})
+        end
+    end
+    function jsIndicator()
+        local cfg = Settings.jump
+        if not (cfg.enabled and cfg.jsInd and JumpScout.active) then
+            jsSet("", nil)
+            return
+        end
+        local vy = (finite(JumpScout.vy) and string.format("%.0f", JumpScout.vy)) or "?"
+        if JumpScout.landing then
+            jsSet("JUMP SCOUT - LANDING", Color3.fromRGB(245, 205, 80))
+        elseif (JumpScout.allowed or not cfg.apexWait) then
+            local why = (JumpScout.forced and " (max wait)") or ((JumpScout.apex and " (top)") or " (accurate)")
+            jsSet("JUMP SCOUT - FIRE" .. why, Color3.fromRGB(110, 235, 130))
+        else
+            jsSet("JUMP SCOUT - WAIT  vy " .. vy, Color3.fromRGB(170, 172, 190))
+        end
+    end
+
+    -- [autrophic 2.6] LAND warning: you are in the air and an enemy can see
+    -- you (or will in a moment) -> big LAND + beep, so you stop bhopping now
+    local landNext, landSeen, landUntil, prevLand = 0, false, 0, false
+    local cue = nil
+    local function playCue()
+        pcall(function()
+            if not cue then
+                cue = Instance.new("Sound")
+                cue.Name = "atr_land"
+                cue.SoundId = "rbxasset://sounds/electronicpingshort.wav"
+                cue.Parent = game:GetService("SoundService")
+            end
+            cue.Volume = math.clamp(Settings.misc.hitsoundVol / 100, 0, 1) * 2
+            cue.PlaybackSpeed = 0.6
+            cue:Play()
+        end)
+    end
+    local function landTick()
+        local mc = Settings.misc
+        local t = nowSafe()
+        if (mc.landWarn and JumpScout.inAir and Char.alive()) then
+            if (t >= landNext) then
+                landNext = t + 0.05
+                local p = GhostPeek.headPoint(Settings.peek.autoLead / 1000)
+                local okS, seen = pcall(GhostPeek.enemySees, p, Settings.peek.autoRange)
+                landSeen = (p ~= nil) and okS and (seen == true)
+            end
+        else
+            landSeen = false
+        end
+        if landSeen then
+            landUntil = t + 0.3 -- short hold so it does not flicker
+        end
+        local active = mc.landWarn and (JumpScout.inAir == true) and (t < landUntil)
+        Misc.landActive = active
+        GhostPeek.landWant = active and mc.landPeek
+        if (active and not prevLand and mc.landSound) then
+            playCue()
+        end
+        prevLand = active
+    end
+
+    Misc.tick = function()
+        if not alive then
+            return
+        end
+        landTick()
+        jsIndicator()
+        -- [autrophic 3.8] preview: show sample indicators while the menu is open
+        if (Settings.ind.preview and MenuState.open) then
+            indicator("FAKE LAND  DEF WAIT")
+            jsSet("JUMP SCOUT - FIRE (top)", Color3.fromRGB(110, 235, 130))
+            return
+        end
+        -- [autrophic 3.1] fake land indicator
+        local fl = nil
+        if (Settings.jump.fakeLand and Settings.jump.fakeLandInd and FakeLand) then
+            if FakeLand.active then
+                fl = "FAKE LAND"
+            elseif (JumpScout.inAir and tostring(FakeLand.status):find("shot window", 1, true)) then
+                fl = "FAKE LAND - shooting"
+            end
+        end
+        if Misc.landActive then
+            indicator("LAND", true)
+        elseif fl then
+            indicator(fl .. (((Settings.misc.ovrIndicator and JumpScout.defBlock) and "  DEF WAIT") or ""))
+        elseif (Settings.misc.ovrIndicator and JumpScout.defBlock) then
+            indicator("DEF WAIT")
+        else
+            indicator("")
+        end
+    end
+
+    -- hitsound: sounds that ship with every Roblox client, or your own asset id
+    local SOUNDS = {
+        Ping = "rbxasset://sounds/electronicpingshort.wav",
+        Click = "rbxasset://sounds/clickfast.wav",
+        Button = "rbxasset://sounds/button.wav"
+    }
+    local snd = nil
+    Misc.playHit = function(head)
+        local mc = Settings.misc
+        if not mc.hitsound then
+            return
+        end
+        pcall(function()
+            local id = SOUNDS[mc.hitsoundName]
+            if (mc.hitsoundName == "Custom") then
+                local n = tostring(mc.hitsoundId or ""):match("%d+")
+                id = n and ("rbxassetid://" .. n)
+            end
+            if not id then
+                return
+            end
+            if not snd then
+                snd = Instance.new("Sound")
+                snd.Name = "atr_hit"
+                snd.Parent = game:GetService("SoundService")
+            end
+            if (snd.SoundId ~= id) then
+                snd.SoundId = id
+            end
+            snd.Volume = math.clamp(mc.hitsoundVol / 100, 0, 1) * 2
+            snd.PlaybackSpeed = (head and 1.35) or 1
+            snd:Play()
+        end)
+    end
+
+    Misc.destroy = function()
+        pcall(function() if gui then gui:Destroy() end end)
+        pcall(function() if snd then snd:Destroy() end end)
+        pcall(function() if cue then cue:Destroy() end end)
+        pcall(function() if jsGui then jsGui:Destroy() end end)
+        GhostPeek.landWant = false
+        gui, lbl, snd = nil, nil, nil
+    end
+end
+
+-- ----------------------------------------------------------------------------
+-- Bullet tracers: a line from your gun to where the ragebot shot (white, then
+-- green on hit / red on miss) + small marks on every wall the line crosses.
+-- Only a few short-lived anchored parts, local to you (not seen by others).
+-- ----------------------------------------------------------------------------
+local Tracers = {}
+do
+    local list = {}
+    local MAX = 8
+    local WHITE = Color3.fromRGB(235, 235, 245)
+    local RED = Color3.fromRGB(255, 70, 90)
+
+    local function isVec(v)
+        local ok, x = pcall(function() return v.X + v.Y + v.Z end)
+        return ok and finite(x)
+    end
+
+    local function part(size, cf, color)
+        local p = Instance.new("Part")
+        p.Name = "atr_tracer"
+        p.Anchored = true
+        p.CanCollide = false
+        pcall(function() p.CanQuery = false end)
+        pcall(function() p.CanTouch = false end)
+        p.CastShadow = false
+        p.Material = Enum.Material.Neon
+        p.Color = color
+        p.Size = size
+        p.CFrame = cf
+        p.Transparency = 0.15
+        p.Parent = workspace.CurrentCamera
+        return p
+    end
+
+    local function muzzle()
+        local ok, pos = pcall(function()
+            local cam = workspace.CurrentCamera
+            return cam.CFrame:PointToWorldSpace(Vector3.new(0.45, -0.35, -1.2))
+        end)
+        if (ok and isVec(pos)) then
+            return pos
+        end
+        return GhostPeek.headPoint and GhostPeek.headPoint(nil)
+    end
+
+    local function targetPlayer(target)
+        local ok, ch = pcall(function() return target.Character end)
+        if (ok and ch) then
+            return target
+        end
+        local okT, t = pcall(rage.get_target)
+        return okT and (type(t) == "table") and t.player or nil
+    end
+
+    -- wall hits between a and b (up to 3), ignoring you, the target and tracers
+    local function wallHits(a, b, enemy)
+        local hits = {}
+        pcall(function()
+            local ignore = {workspace.CurrentCamera}
+            if localPlayer.Character then
+                ignore[#ignore + 1] = localPlayer.Character
+            end
+            local okE, ec = pcall(function() return enemy.Character end)
+            if (okE and ec) then
+                ignore[#ignore + 1] = ec
+            end
+            local params = RaycastParams.new()
+            params.FilterType = Enum.RaycastFilterType.Exclude
+            params.FilterDescendantsInstances = ignore
+            local from = a
+            for _ = 1, 3 do
+                local dir = b - from
+                if (dir.Magnitude < 0.2) then
+                    break
+                end
+                local hit = workspace:Raycast(from, dir, params)
+                if not hit then
+                    break
+                end
+                hits[#hits + 1] = hit.Position
+                from = hit.Position + (dir.Unit * 0.6) -- step through the wall
+            end
+        end)
+        return hits
+    end
+
+    Tracers.onFire = function(e)
+        if not Settings.misc.tracers then
+            return
+        end
+        if (type(e) ~= "table") then
+            return
+        end
+        local to = nil
+        for _, k in ipairs({"aim_point", "point", "position", "end_pos"}) do
+            if isVec(e[k]) then
+                to = e[k]
+                break
+            end
+        end
+        local enemy = targetPlayer(e.target)
+        if (not to and enemy and (type(entity.get_player_hitbox_position) == "function")) then
+            local ok, v = pcall(entity.get_player_hitbox_position, enemy, string.lower(tostring(e.hitbox or "head")))
+            if (ok and isVec(v)) then
+                to = v
+            end
+        end
+        local from = muzzle()
+        if not (to and from and isVec(from)) then
+            return
+        end
+        local dist = (to - from).Magnitude
+        if (dist < 0.5) then
+            return
+        end
+        local accent = IndStyle.color()
+        local rec = {id = e.id, born = nowSafe(), parts = {}}
+        local okL = pcall(function()
+            rec.parts[1] = part(Vector3.new(0.06, 0.06, dist), CFrame.lookAt((from + to) / 2, to), WHITE)
+        end)
+        if not okL then
+            return
+        end
+        if Settings.misc.tracerWalls then
+            for _, p in ipairs(wallHits(from, to, enemy)) do
+                pcall(function()
+                    rec.parts[#rec.parts + 1] = part(Vector3.new(0.35, 0.35, 0.35), CFrame.new(p), accent)
+                end)
+            end
+        end
+        list[#list + 1] = rec
+        while (#list > MAX) do
+            local old = table.remove(list, 1)
+            for _, p in ipairs(old.parts) do
+                pcall(function() p:Destroy() end)
+            end
+        end
+    end
+
+    Tracers.onResult = function(e, hit)
+        local id = (type(e) == "table") and e.id
+        if (id == nil) then
+            return
+        end
+        for _, rec in ipairs(list) do
+            if ((rec.id == id) and rec.parts[1]) then
+                pcall(function() rec.parts[1].Color = (hit and IndStyle.color()) or RED end)
+            end
+        end
+    end
+
+    -- fade out, then remove
+    Tracers.paint = function()
+        if (#list == 0) then
+            return
+        end
+        local t = nowSafe()
+        local life = math.max(0.3, (Settings.misc.tracerTime or 1500) / 1000)
+        for i = #list, 1, -1 do
+            local rec = list[i]
+            local age = t - rec.born
+            if (age >= life) then
+                for _, p in ipairs(rec.parts) do
+                    pcall(function() p:Destroy() end)
+                end
+                table.remove(list, i)
+            elseif (age > (life * 0.6)) then
+                local tr = 0.15 + (0.85 * ((age - (life * 0.6)) / (life * 0.4)))
+                for _, p in ipairs(rec.parts) do
+                    pcall(function() p.Transparency = tr end)
+                end
+            end
+        end
+    end
+
+    Tracers.destroy = function()
+        for _, rec in ipairs(list) do
+            for _, p in ipairs(rec.parts) do
+                pcall(function() p:Destroy() end)
+            end
+        end
+        list = {}
+    end
+    Tracers.count = function() return #list end
+end
+
+-- ----------------------------------------------------------------------------
+-- Fake land: while you are in the air, your server ghost (what enemies see and
+-- shoot at) is sent to the ground right under you and packets are choked, so
+-- enemies see you "landed" while you are really higher. It pauses in your own
+-- jump-scout fire window (so your shots go out from your real position), when
+-- fake peek / ghost bait is busy, and stops the moment you land.
+-- ----------------------------------------------------------------------------
+do
+    local owned, tickN, nextSeen, seen = false, 0, 0, false
+
+    local function hasAA(n)
+        return (type(aa) == "table") and (type(aa[n]) == "function")
+    end
+
+    local function release(why)
+        if owned then
+            if hasAA("unchoke") then
+                pcall(aa.unchoke)
+            end
+            aaReset()
+        end
+        owned, FakeLand.active = false, false
+        FakeLand.status = why
+    end
+    FakeLand.release = release
+
+    FakeLand.tick = function()
+        if not alive then
+            return
+        end
+        local cfg = Settings.jump
+        if not cfg.fakeLand then
+            return release("off")
+        end
+        if not (JumpScout.inAir and Char.alive()) then
+            return release("on the ground")
+        end
+        if (GhostPeek.active or (DtSnap.getMark and DtSnap.getMark())) then
+            -- fake peek / ghost bait own the ghost right now
+            owned = false
+            FakeLand.active, FakeLand.status = false, "paused (peek / bait busy)"
+            return
+        end
+        if JumpScout.active then
+            -- [autrophic 3.2] scout jump shots need your real position: no fake
+            -- land while jump scout is active (in the air with the scout)
+            return release("paused (your shot window)")
+        end
+        local t = nowSafe()
+        if (cfg.fakeLandMode == "When seen") then
+            if (t >= nextSeen) then
+                nextSeen = t + 0.05
+                local p = GhostPeek.headPoint and GhostPeek.headPoint(nil)
+                local ok, v = false, false
+                if (p and GhostPeek.enemySees) then
+                    ok, v = pcall(GhostPeek.enemySees, p, Settings.peek.autoRange)
+                end
+                seen = ok and (v == true)
+            end
+            if not seen then
+                return release("waiting (nobody sees you)")
+            end
+        end
+        local gd = JumpScout.groundDistance and JumpScout.groundDistance()
+        local gp = Char.gamePos()
+        if not (gd and gp and (gd > 0.5)) then
+            return release("no ground below")
+        end
+        local okG, ghost = pcall(function() return gp - Vector3.new(0, gd, 0) end)
+        if not okG then
+            return release("no ground below")
+        end
+        if hasAA("override_fake_lag") then
+            pcall(aa.override_fake_lag, true)
+        end
+        if hasAA("override_fake_lag_limit") then
+            pcall(aa.override_fake_lag_limit, cfg.fakeLandChoke)
+        end
+        if hasAA("override_fake_lag_variability") then
+            pcall(aa.override_fake_lag_variability, 0)
+        end
+        tickN = tickN + 1
+        if ((not owned) or ((tickN % 4) == 0)) then
+            if hasAA("force_teleport") then
+                pcall(aa.force_teleport, ghost)
+            end
+        end
+        owned, FakeLand.active = true, true
+        FakeLand.status = string.format("ON - ghost on the ground (%.1f st below you)", gd)
+    end
+end
+
+-- ----------------------------------------------------------------------------
+-- Auto scout: at the start of every round / respawn, equip the scout (SSG)
+-- if you already have it. It only EQUIPS (like pressing its slot key) - it does
+-- not buy anything (buying goes through the game's own buy menu).
+-- ----------------------------------------------------------------------------
+local AutoScout = {status = "waiting for a round"}
+do
+    local tryUntil, nextTry, doneFor = 0, 0, nil
+
+    local function isScout(name)
+        local low = string.lower(tostring(name or ""))
+        return (low:find("ssg", 1, true) ~= nil) or (low:find("scout", 1, true) ~= nil)
+    end
+
+    local function holding()
+        if ((type(weapon) == "table") and (type(weapon.get_active) == "function")) then
+            local ok, w = pcall(weapon.get_active)
+            if (ok and (type(w) == "table")) then
+                return isScout(w.name or w.id)
+            end
+        end
+        local ok, tool = pcall(function()
+            return localPlayer.Character and localPlayer.Character:FindFirstChildOfClass("Tool")
+        end)
+        return ok and tool and isScout(tool.Name)
+    end
+
+    local function findTool()
+        local found = nil
+        pcall(function()
+            local bp = localPlayer:FindFirstChildOfClass("Backpack") or localPlayer:FindFirstChild("Backpack")
+            if bp then
+                for _, it in ipairs(bp:GetChildren()) do
+                    if (it:IsA("Tool") and isScout(it.Name)) then
+                        found = it
+                        break
+                    end
+                end
+            end
+        end)
+        return found
+    end
+
+    -- the game API first (if it has an equip function), then Roblox's own EquipTool
+    local function equip()
+        if (type(weapon) == "table") then
+            for _, nm in ipairs({"equip", "select", "switch_to", "set_active"}) do
+                if (type(weapon[nm]) == "function") then
+                    for _, arg in ipairs({"SSG 08", "ssg08", "scout"}) do
+                        local ok = pcall(weapon[nm], arg)
+                        if (ok and holding()) then
+                            return "equipped via weapon." .. nm
+                        end
+                    end
+                end
+            end
+        end
+        local tool = findTool()
+        if not tool then
+            return nil, "no scout in your inventory (buy it first)"
+        end
+        local ok = pcall(function()
+            local hum = localPlayer.Character:FindFirstChildOfClass("Humanoid")
+            hum:EquipTool(tool)
+        end)
+        if (ok and holding()) then
+            return "equipped " .. tostring(tool.Name)
+        end
+        return nil, "equip did not work in this game"
+    end
+
+    -- call on round start / respawn: keeps trying for 3 s (inventory arrives late)
+    AutoScout.arm = function()
+        tryUntil, nextTry, doneFor = nowSafe() + 3, nowSafe() + 0.3, nil
+        AutoScout.status = "round start - looking for the scout"
+    end
+
+    AutoScout.tick = function()
+        if not (alive and Settings.jump.autoScout) then
+            return
+        end
+        local t = nowSafe()
+        if ((t > tryUntil) or (t < nextTry) or doneFor) then
+            return
+        end
+        nextTry = t + 0.25
+        if holding() then
+            doneFor, AutoScout.status = true, "scout in hand"
+            return
+        end
+        local okMsg, err = equip()
+        if okMsg then
+            doneFor, AutoScout.status = true, okMsg
+        else
+            AutoScout.status = err
+        end
+    end
+
+    pcall(function()
+        localPlayer.CharacterAdded:Connect(function()
+            AutoScout.arm()
+        end)
+    end)
+    AutoScout.arm() -- also right after the script loads
+end
+
+-- ----------------------------------------------------------------------------
+-- Clan tag: uses the game's clantag API (clantag.set_frames), the same one other
+-- luas use, so the tag is shown to the other players by the game itself.
+-- ----------------------------------------------------------------------------
+local Clantag = {status = "off"}
+do
+    local CLANTAG_STYLES = {"Typewriter", "Scroll", "Static"}
+    Clantag.styles = CLANTAG_STYLES
+
+    -- [rage 1.5] Roblox filters text shown to other players and replaces what
+    -- it does not like with ####. Dots, slashes and colons make text look like a
+    -- website link, which is always filtered -> they become spaces.
+    local function cleanText(t)
+        t = tostring(t or ""):gsub("%c", "")
+        t = t:gsub("[%./:\\]", " "):gsub("%s+", " ")
+        t = trimStr(t):sub(1, 24)
+        if (t == "") then
+            t = "autrophic"
+        end
+        return t
+    end
+    Clantag.clean = cleanText
+
+    local function typewriter(text)
+        local f = {}
+        for i = 1, #text do
+            f[#f + 1] = text:sub(1, i)
+        end
+        for _ = 1, 4 do
+            f[#f + 1] = text
+        end
+        for i = #text - 1, 1, -1 do
+            f[#f + 1] = text:sub(1, i)
+        end
+        f[#f + 1] = " "
+        return f
+    end
+
+    local function scroll(text)
+        local f = {}
+        local n = #text
+        local padded = string.rep(" ", n) .. text .. string.rep(" ", n)
+        for i = 1, (n * 2) + 1 do
+            f[#f + 1] = padded:sub(i, i + n - 1)
+        end
+        return f
+    end
+
+    Clantag.frames = function(style, text)
+        text = cleanText(text)
+        if (style == "Scroll") then
+            return scroll(text)
+        elseif (style == "Static") then
+            return {text}
+        end
+        return typewriter(text)
+    end
+
+    local lastSig, wasOn = nil, false
+
+    local function api(name)
+        return (type(clantag) == "table") and (type(clantag[name]) == "function") and clantag[name]
+    end
+
+    Clantag.stop = function()
+        if wasOn then
+            local reset = api("reset")
+            if reset then
+                pcall(reset)
+            elseif api("set") then
+                pcall(clantag.set, "")
+            end
+        end
+        lastSig, wasOn = nil, false
+        Clantag.status = "off"
+    end
+
+    Clantag.apply = function()
+        local cfg = Settings.clantag
+        if not cfg.enabled then
+            if wasOn then
+                Clantag.stop()
+            end
+            Clantag.status = "off"
+            return
+        end
+        -- public build: everyone shows as a user; only the owner build can set the text
+        local text = ((EDITION == "admin") and cleanText(cfg.text)) or USER_TAG
+        local speed = math.clamp((tonumber(cfg.speed) or 300) / 1000, 0.08, 2)
+        local sig = cfg.style .. "|" .. text .. "|" .. tostring(speed)
+        if (sig == lastSig) then
+            return
+        end
+        local setFrames = api("set_frames")
+        if setFrames then
+            local ok = pcall(setFrames, Clantag.frames(cfg.style, text), speed)
+            Clantag.status = (ok and ("on: " .. text .. " (" .. string.lower(cfg.style) .. ")")) or "error in clantag.set_frames"
+            wasOn = ok or wasOn
+        elseif api("set") then
+            local ok = pcall(clantag.set, text)
+            Clantag.status = (ok and ("on (static): " .. text)) or "error in clantag.set"
+            wasOn = ok or wasOn
+        else
+            Clantag.status = "clantag API not found in this game"
+        end
+        lastSig = sig
+    end
+end
+
+-- ----------------------------------------------------------------------------
+-- Configs: named configs saved in the game database + share codes (export /
+-- import). The menu key, accent and theme (ui) are never part of a config.
+-- ----------------------------------------------------------------------------
+local Configs = {names = {}, status = "", code = ""}
+do
+    local KEY = "autrophic.cfgs." .. tostring(localPlayer.UserId)
+    local MAX = 20
+    local PREFIX = "autrophic1:"
+    local data = {}
+    local http = nil
+    pcall(function() http = game:GetService("HttpService") end)
+
+    local function saveDb()
+        if ((type(database) == "table") and (type(database.write) == "function")) then
+            pcall(database.write, KEY, {names = clone(Configs.names), data = clone(data)})
+            if (type(database.flush) == "function") then
+                pcall(database.flush)
+            end
+            return true
+        end
+        return false
+    end
+
+    local function loadDb()
+        Configs.names, data = {}, {}
+        if ((type(database) ~= "table") or (type(database.read) ~= "function")) then
+            return
+        end
+        local ok, raw = pcall(database.read, KEY)
+        if (ok and (type(raw) == "table") and (type(raw.names) == "table") and (type(raw.data) == "table")) then
+            for _, nm in ipairs(raw.names) do
+                if ((type(nm) == "string") and (type(raw.data[nm]) == "table") and (#Configs.names < MAX)) then
+                    Configs.names[#Configs.names + 1] = nm
+                    data[nm] = raw.data[nm]
+                end
+            end
+        end
+    end
+
+    Configs.cleanName = function(nm)
+        nm = tostring(nm or ""):gsub("[^%w _%-]", "")
+        nm = trimStr(nm:gsub("%s+", " ")):sub(1, 16)
+        return nm
+    end
+
+    -- what goes into a config: everything except the menu (ui) section
+    local function snapshot()
+        local out = {}
+        for k, v in pairs(Settings) do
+            if (k ~= "ui") then
+                out[k] = clone(v)
+            end
+        end
+        return out
+    end
+
+    -- apply a (possibly foreign / old) config table safely: validate() clamps
+    -- every value and fills missing ones with defaults; ui stays as it is
+    local function applyTable(tbl)
+        local merged = validate(tbl)
+        local ui = Settings.ui
+        for k, v in pairs(merged) do
+            if (k ~= "ui") then
+                Settings[k] = v
+            end
+        end
+        Settings.ui = ui
+        Options = Settings.resolver
+    end
+    Configs.applyTable = applyTable
+
+    local function find(nm)
+        for i, n in ipairs(Configs.names) do
+            if (n == nm) then
+                return i
+            end
+        end
+        return nil
+    end
+
+    Configs.save = function(nm)
+        nm = Configs.cleanName(nm)
+        if (nm == "") then
+            Configs.status = "type a name first"
+            return false
+        end
+        if (not find(nm) and (#Configs.names >= MAX)) then
+            Configs.status = "max " .. MAX .. " configs - delete one first"
+            return false
+        end
+        if not find(nm) then
+            Configs.names[#Configs.names + 1] = nm
+        end
+        data[nm] = snapshot()
+        Configs.status = (saveDb() and ("saved '" .. nm .. "'")) or "database not available"
+        return true
+    end
+
+    Configs.load = function(nm)
+        if not (nm and data[nm]) then
+            Configs.status = "no config selected"
+            return false
+        end
+        applyTable(clone(data[nm]))
+        Configs.status = "loaded '" .. nm .. "'"
+        return true
+    end
+
+    Configs.delete = function(nm)
+        local i = nm and find(nm)
+        if not i then
+            Configs.status = "no config selected"
+            return false
+        end
+        table.remove(Configs.names, i)
+        data[nm] = nil
+        saveDb()
+        Configs.status = "deleted '" .. nm .. "'"
+        return true
+    end
+
+    Configs.exportCode = function()
+        local okS, short = pcall(function() return Configs.shortCode() end)
+        if not (okS and (type(short) == "string")) then
+            Configs.status = "export failed: " .. tostring(short)
+            return nil
+        end
+        Configs.code = short
+        local copied = false
+        if (type(setclipboard) == "function") then
+            copied = pcall(setclipboard, Configs.code)
+        end
+        Configs.status = (copied and "code copied to clipboard") or "code is in the Code field - select it and Ctrl+C"
+        return Configs.code
+    end
+
+    Configs.importCode = function(code)
+        code = trimStr(tostring(code or ""))
+        if (((code:sub(1, 3) == "au1") or (code:sub(1, 2) == "a2")) and Configs.fromShort) then
+            local tbl, err = Configs.fromShort(code)
+            if not tbl then
+                Configs.status = err
+                return false
+            end
+            applyTable(tbl)
+            Configs.status = "code imported"
+            return true
+        end
+        if (code:sub(1, #PREFIX) ~= PREFIX) then
+            Configs.status = "not an autrophic code"
+            return false
+        end
+        if not http then
+            Configs.status = "import not available (no HttpService)"
+            return false
+        end
+        local ok, tbl = pcall(function() return http:JSONDecode(code:sub(#PREFIX + 1)) end)
+        if not (ok and (type(tbl) == "table")) then
+            Configs.status = "broken code (copy it again)"
+            return false
+        end
+        applyTable(tbl)
+        Configs.status = "code imported"
+        return true
+    end
+
+
+    -- [autrophic 1.2] SHORT share codes. Only values that differ from the
+    -- recommended preset are written, each as: field number + value, packed into
+    -- 64 code characters. A normal config becomes ~10-40 characters.
+    local ALPHA = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+    local CHAR_OF, VAL_OF = {}, {}
+    for i = 1, 64 do
+        local ch = ALPHA:sub(i, i)
+        CHAR_OF[i - 1], VAL_OF[ch] = ch, i - 1
+    end
+    local SHORT = "au1"
+    local RANDOM_PREFIX = "a2"
+
+    -- reversible letter shuffle (dir 1 = scramble, -1 = unscramble). Small
+    -- numbers only, so it gives exactly the same result on every PC.
+    local function scramble(str, salt, dir)
+        local state = (salt * 977) + 13
+        local out = {}
+        for i = 1, #str do
+            state = ((state * 75) + 74) % 65537
+            local ch = str:sub(i, i)
+            local v = VAL_OF[ch]
+            if v then
+                out[i] = CHAR_OF[(v + (dir * (state % 64))) % 64]
+            else
+                out[i] = ch
+            end
+        end
+        return table.concat(out)
+    end
+
+    -- new settings in the 1.3 sections: append here, never in the middle
+    local LATE = {"resolver.unknownAsResolver", "peek.assistLink", "peek.assistKey", "peek.assistMode", "peek.assistTime", "resolver.stockHybrid", "misc.landWarn", "misc.landSound", "misc.landPeek", "resolver.headFirst", "misc.tracers", "misc.tracerWalls", "misc.tracerTime", "jump.waitMode", "jump.landWait", "jump.landDist", "jump.fakeLand", "jump.fakeLandMode", "jump.fakeLandChoke", "jump.fakeLandInd", "jump.maxWait", "jump.autoScout", "jump.jsInd", "resolver.lethalSafe"}
+    local LATE_SET = {}
+    for _, sk in ipairs(LATE) do
+        LATE_SET[sk] = true
+    end
+
+    -- every field in a fixed order (section, key), ui excluded
+    local function schema()
+        local base = defaults()
+        applyRecommended(base)
+        -- [autrophic 1.6] fixed order of the sections that existed in 1.3, newer
+        -- sections are appended after them -> old codes keep working
+        local OLD = {"clantag", "jump", "peek", "rapid", "resolver", "snap"}
+        local secs, isOld, extra = {}, {}, {}
+        for _, sec in ipairs(OLD) do
+            if (type(base[sec]) == "table") then
+                secs[#secs + 1] = sec
+            end
+            isOld[sec] = true
+        end
+        for sec, tbl in pairs(base) do
+            if ((sec ~= "ui") and (type(tbl) == "table") and not isOld[sec]) then
+                extra[#extra + 1] = sec
+            end
+        end
+        -- misc came first (1.6); newer sections after it, sorted
+        table.sort(extra, function(a, b)
+            if (a == "misc") ~= (b == "misc") then
+                return a == "misc"
+            end
+            return a < b
+        end)
+        for _, sec in ipairs(extra) do
+            secs[#secs + 1] = sec
+        end
+        local fields = {}
+        for _, sec in ipairs(secs) do
+            local keys = {}
+            for k in pairs(base[sec]) do
+                if ((k ~= "debug") and not LATE_SET[sec .. "." .. k]) then -- debug is derived from mode
+                    keys[#keys + 1] = k
+                end
+            end
+            table.sort(keys)
+            for _, k in ipairs(keys) do
+                fields[#fields + 1] = {sec = sec, key = k, def = base[sec][k], rule = RULES[sec] and RULES[sec][k]}
+            end
+        end
+        -- settings added to OLD sections later go at the very end (old codes stay valid)
+        for _, sk in ipairs(LATE) do
+            local sec, k = sk:match("^(%w+)%.(%w+)$")
+            if (sec and base[sec] and (base[sec][k] ~= nil)) then
+                fields[#fields + 1] = {sec = sec, key = k, def = base[sec][k], rule = RULES[sec] and RULES[sec][k]}
+            end
+        end
+        return fields
+    end
+
+    -- 5 data bits per character, +32 = "more characters follow"
+    local function putVar(out, n)
+        repeat
+            local d = n % 32
+            n = math.floor(n / 32)
+            out[#out + 1] = CHAR_OF[d + ((n > 0) and 32 or 0)]
+        until n == 0
+    end
+    local function getVar(str, pos)
+        local n, mul = 0, 1
+        for _ = 1, 6 do
+            local v = VAL_OF[str:sub(pos, pos)]
+            if not v then
+                return nil, pos
+            end
+            pos = pos + 1
+            n = n + ((v % 32) * mul)
+            mul = mul * 32
+            if (v < 32) then
+                return n, pos
+            end
+        end
+        return nil, pos
+    end
+    local function zig(n) return ((n >= 0) and (n * 2)) or ((-n * 2) - 1) end
+    local function unzig(n) return (((n % 2) == 0) and (n / 2)) or (-(n + 1) / 2) end
+    local function indexOf(list, v)
+        for i, x in ipairs(list) do
+            if (x == v) then
+                return i
+            end
+        end
+        return nil
+    end
+    local function checksum(body)
+        local sum = 0
+        for i = 1, #body do
+            sum = (sum + (VAL_OF[body:sub(i, i)] or 0) * ((i % 7) + 1)) % 64
+        end
+        return CHAR_OF[sum]
+    end
+
+    Configs.shortCode = function()
+        local cur = snapshot()
+        local out = {}
+        for idx, f in ipairs(schema()) do
+            local v = cur[f.sec] and cur[f.sec][f.key]
+            if ((v ~= nil) and (v ~= f.def) and (type(v) == type(f.def))) then
+                if (type(v) == "boolean") then
+                    putVar(out, idx)
+                elseif ((type(v) == "number") and finite(v)) then
+                    putVar(out, idx)
+                    putVar(out, zig(math.floor(v + 0.5)))
+                elseif (type(v) == "string") then
+                    local li = (type(f.rule) == "table") and (type(f.rule[1]) == "string") and indexOf(f.rule, v)
+                    if li then
+                        putVar(out, idx)
+                        putVar(out, li)
+                    elseif (type(f.rule) ~= "table") then
+                        -- free text (clan tag): letters, digits, - and _ as is, space as ~
+                        local txt = tostring(v):gsub("[^%w _%-]", ""):sub(1, 24)
+                        putVar(out, idx)
+                        putVar(out, #txt)
+                        out[#out + 1] = (txt:gsub(" ", "~"))
+                    end
+                end
+            end
+        end
+        local body = table.concat(out)
+        -- [autrophic 1.3] random look: a random salt letter scrambles the rest,
+        -- so every export is different and the code looks like random letters
+        local salt = math.random(0, 63)
+        return RANDOM_PREFIX .. CHAR_OF[salt] .. scramble(body .. checksum(body), salt, 1)
+    end
+
+    Configs.fromShort = function(code)
+        code = code:gsub("%s", "")
+        if (code:sub(1, #RANDOM_PREFIX) == RANDOM_PREFIX) then
+            local salt = VAL_OF[code:sub(#RANDOM_PREFIX + 1, #RANDOM_PREFIX + 1)]
+            if (not salt) or (#code < (#RANDOM_PREFIX + 2)) then
+                return nil, "broken code (copy it again)"
+            end
+            code = SHORT .. scramble(code:sub(#RANDOM_PREFIX + 2), salt, -1)
+        end
+        if (code:sub(1, #SHORT) ~= SHORT) then
+            return nil, "not a short code"
+        end
+        local body = code:sub(#SHORT + 1, -2)
+        local fields = schema()
+        local cur = {}
+        for _, f in ipairs(fields) do
+            cur[f.sec] = cur[f.sec] or {}
+            cur[f.sec][f.key] = f.def
+        end
+        local pos = 1
+        while (pos <= #body) do
+            local idx
+            idx, pos = getVar(body, pos)
+            local f = idx and fields[idx]
+            if not f then
+                return nil, "broken code (copy it again)"
+            end
+            if (type(f.def) == "boolean") then
+                cur[f.sec][f.key] = not f.def
+            elseif (type(f.def) == "number") then
+                local n
+                n, pos = getVar(body, pos)
+                if not n then
+                    return nil, "broken code (copy it again)"
+                end
+                cur[f.sec][f.key] = unzig(n)
+            elseif ((type(f.rule) == "table") and (type(f.rule[1]) == "string")) then
+                local li
+                li, pos = getVar(body, pos)
+                if not (li and f.rule[li]) then
+                    return nil, "broken code (copy it again)"
+                end
+                cur[f.sec][f.key] = f.rule[li]
+            else
+                local len
+                len, pos = getVar(body, pos)
+                if (not len or (len > 24) or ((pos + len - 1) > #body)) then
+                    return nil, "broken code (copy it again)"
+                end
+                cur[f.sec][f.key] = (body:sub(pos, pos + len - 1):gsub("~", " "))
+                pos = pos + len
+            end
+        end
+        -- the checksum is computed over the code as sent (text chars included)
+        if (checksum(body) ~= code:sub(-1)) then
+            return nil, "typo in the code (check the letters)"
+        end
+        return cur
+    end
+    loadDb()
+end
+
+-- ----------------------------------------------------------------------------
+-- Menu (own lightweight UI; mouse is polled through the game API, not GUI events)
+-- ----------------------------------------------------------------------------
+local UI = {}
+do
+    local uis = nil
+    pcall(function() uis = game:GetService("UserInputService") end)
+
+    local C = {
+        border = Color3.fromRGB(38, 30, 52),
+        bg = Color3.fromRGB(11, 9, 16),
+        bg2 = Color3.fromRGB(20, 12, 28),
+        header = Color3.fromRGB(8, 6, 12),
+        panel = Color3.fromRGB(17, 13, 24),
+        ctrl = Color3.fromRGB(30, 24, 42),
+        ctrlHov = Color3.fromRGB(46, 36, 64),
+        text = Color3.fromRGB(176, 168, 196),
+        bright = Color3.fromRGB(244, 238, 255),
+        dim = Color3.fromRGB(110, 100, 134),
+        decay = Color3.fromRGB(255, 58, 110)
+    }
+
+    local function getScreen()
+        if ((type(render) == "table") and (type(render.screen_size) == "function")) then
+            local ok, w, h = pcall(render.screen_size)
+            if (ok and finite(w) and finite(h) and (w > 0) and (h > 0)) then
+                return w, h
+            end
+        end
+        local ok, cam = pcall(function() return workspace.CurrentCamera end)
+        if (ok and cam) then
+            return cam.ViewportSize.X, cam.ViewportSize.Y
+        end
+        return 1280, 720
+    end
+
+    local function pointer()
+        if (type(input) == "table") then
+            for _, fname in ipairs({"get_pointer_position", "get_mouse_position"}) do
+                if (type(input[fname]) == "function") then
+                    local ok, x, y = pcall(input[fname])
+                    if (ok and finite(x) and finite(y)) then
+                        return x, y
+                    end
+                end
+            end
+        end
+        if uis then
+            local ok, p = pcall(function() return uis:GetMouseLocation() end)
+            if (ok and p) then
+                return p.X, p.Y
+            end
+        end
+        return 0, 0
+    end
+
+    local function mouseDown()
+        if (type(input) == "table") then
+            for _, fname in ipairs({"is_mouse_down", "is_pointer_down", "is_held"}) do
+                if (type(input[fname]) == "function") then
+                    local ok, v = pcall(input[fname], 1)
+                    if (ok and (v == true)) then
+                        return true
+                    end
+                end
+            end
+        end
+        if uis then
+            local ok, v = pcall(function() return uis:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) end)
+            if (ok and (v == true)) then
+                return true
+            end
+        end
+        return false
+    end
+
+    local function keyDown(k)
+        if ((type(input) == "table") and (type(input.is_key_down) == "function")) then
+            local ok, v = pcall(input.is_key_down, k)
+            if ok then
+                return v == true
+            end
+        end
+        if (uis and Enum.KeyCode[k]) then
+            local ok, v = pcall(function() return uis:IsKeyDown(Enum.KeyCode[k]) end)
+            return ok and (v == true)
+        end
+        return false
+    end
+
+    local function typing()
+        if ((type(input) == "table") and (type(input.is_typing) == "function")) then
+            local ok, v = pcall(input.is_typing)
+            if (ok and (v == true)) then
+                return true
+            end
+        end
+        if uis then
+            local ok, f = pcall(function() return uis:GetFocusedTextBox() end)
+            if (ok and f) then
+                return true
+            end
+        end
+        return false
+    end
+
+    local function setCursor(open)
+        if (type(input) ~= "table") then
+            return
+        end
+        if (type(input.set_cursor_unlocked) == "function") then
+            pcall(input.set_cursor_unlocked, open == true)
+        elseif (open and (type(input.unlock_cursor) == "function")) then
+            pcall(input.unlock_cursor)
+        elseif (not open and (type(input.lock_cursor) == "function")) then
+            pcall(input.lock_cursor)
+        end
+    end
+
+    local function guiParent()
+        local ok, pg = pcall(function()
+            return localPlayer:FindFirstChildOfClass("PlayerGui") or localPlayer:WaitForChild("PlayerGui", 3)
+        end)
+        if (ok and pg) then
+            return pg
+        end
+        local okC, cg = pcall(function() return game:GetService("CoreGui") end)
+        return (okC and cg) or nil
+    end
+
+    local function new(cls, props, parent)
+        local o = Instance.new(cls)
+        for k, v in pairs(props) do
+            if (k ~= "Corner") then
+                pcall(function() o[k] = v end)
+            end
+        end
+        if props.Corner then
+            local cr = Instance.new("UICorner")
+            cr.CornerRadius = UDim.new(0, props.Corner)
+            cr.Parent = o
+        end
+        o.Parent = parent
+        return o
+    end
+
+    local function label(parent, text, x, y, w, h, color, size, align, bold)
+        return new("TextLabel", {
+            BackgroundTransparency = 1,
+            Position = UDim2.new(0, x, 0, y),
+            Size = UDim2.new(0, w, 0, h),
+            Font = (bold and Enum.Font.GothamBold) or Enum.Font.Gotham,
+            Text = text,
+            TextColor3 = color or C.text,
+            TextSize = size or 12,
+            TextXAlignment = align or Enum.TextXAlignment.Left,
+            TextYAlignment = Enum.TextYAlignment.Center,
+            TextWrapped = true,
+            RichText = true
+        }, parent)
+    end
+
+    local W, H = 620, 640 -- [autrophic 3.8] wider for the 7th tab
+    local HEADER = 40
+    local COL_X = {20, 326}
+    local COL_W = 276
+    local TOP = HEADER + 14
+
+    UI.create = function(opts)
+        local accent = colorOf(opts.accent)
+        local sw, sh = getScreen()
+        local winX, winY = math.floor((sw - W) / 2), math.floor((sh - H) / 2)
+        local accentFns = {}
+        local win = {isOpen = true, tabs = {}, active = 1, key = opts.key or "RightShift", onChange = opts.onChange}
+
+        local gui = new("ScreenGui", {Name = "pbx_menu", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 50000}, guiParent())
+        local frame = new("Frame", {BackgroundColor3 = C.border, BorderSizePixel = 0, Position = UDim2.new(0, winX, 0, winY), Size = UDim2.new(0, W, 0, H), Corner = 8}, gui)
+        new("TextButton", {Modal = true, BackgroundTransparency = 1, Text = "", Size = UDim2.new(0, 1, 0, 1)}, frame)
+        -- [autrophic] thin glowing accent outline around the window
+        local stroke = nil
+        pcall(function()
+            stroke = new("UIStroke", {Color = accent, Thickness = 1, Transparency = 0.55}, frame)
+        end)
+        local body = new("Frame", {BackgroundColor3 = C.bg, BorderSizePixel = 0, Position = UDim2.new(0, 1, 0, 1), Size = UDim2.new(1, -2, 1, -2), ClipsDescendants = true, Corner = 7}, frame)
+        -- background fades from black into a dark violet "decay" at the bottom
+        pcall(function()
+            new("UIGradient", {Rotation = 90, Color = ColorSequence.new(C.bg, C.bg2)}, body)
+        end)
+        local header = new("Frame", {BackgroundColor3 = C.header, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, HEADER)}, body)
+        local line = new("Frame", {BackgroundColor3 = Color3.fromRGB(255, 255, 255), BorderSizePixel = 0, Position = UDim2.new(0, 0, 0, HEADER), Size = UDim2.new(1, 0, 0, 2)}, body)
+        local lineGrad = nil
+        local function paintLine(c)
+            if lineGrad then
+                pcall(function() lineGrad.Color = ColorSequence.new(c, C.decay) end)
+            else
+                line.BackgroundColor3 = c
+            end
+        end
+        pcall(function()
+            lineGrad = new("UIGradient", {
+                Color = ColorSequence.new(accent, C.decay),
+                Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.7, 0.35), NumberSequenceKeypoint.new(1, 1)})
+            }, line)
+        end)
+        paintLine(accent)
+        -- logo mark: small accent diamond in front of the name
+        local mark = new("Frame", {BackgroundColor3 = accent, BorderSizePixel = 0, Position = UDim2.new(0, 16, 0, (HEADER / 2) - 5), Size = UDim2.new(0, 10, 0, 10), Rotation = 45, Corner = 2}, header)
+        local title = label(body, "", 34, 0, 200, HEADER, C.bright, 17, nil, true)
+        local function paintTitle(c)
+            local r, g, b = math.floor(c.R * 255), math.floor(c.G * 255), math.floor(c.B * 255)
+            title.Text = string.format('<font color="rgb(%d,%d,%d)">au</font>trophic  <font size="11" color="rgb(%d,%d,%d)">%s%s</font>', r, g, b, 110, 100, 134, (string.gsub(BUILD_LABEL, "autrophic ", "v")), ((EDITION == "admin") and " · admin") or "")
+        end
+        paintTitle(accent)
+        accentFns[#accentFns + 1] = function(c)
+            paintLine(c)
+            paintTitle(c)
+            mark.BackgroundColor3 = c
+            if stroke then
+                stroke.Color = c
+            end
+        end
+        local cursor = new("Frame", {BackgroundColor3 = accent, BorderSizePixel = 0, Size = UDim2.new(0, 6, 0, 6), Position = UDim2.new(0, -20, 0, -20), ZIndex = 100, Corner = 3}, gui)
+        accentFns[#accentFns + 1] = function(c) cursor.BackgroundColor3 = c end
+
+        local widgets = {}
+        local hovered, dragging, slider = nil, nil, nil
+        local prevDown, prevKey, ignoreUntil, lastClick = false, false, 0, 0
+
+        local function changed()
+            if win.onChange then
+                pcall(win.onChange)
+            end
+        end
+
+        -- tabs -----------------------------------------------------------------
+        local TAB_W = 50
+        local tabX0 = W - 12 - (TAB_W * #opts.tabs)
+        for i, name in ipairs(opts.tabs) do
+            local tx = tabX0 + ((i - 1) * TAB_W)
+            local tl = label(body, string.lower(name), tx, 0, TAB_W, HEADER, C.dim, 11, Enum.TextXAlignment.Center, true)
+            local under = new("Frame", {BackgroundColor3 = accent, BorderSizePixel = 0, Position = UDim2.new(0, tx + 14, 0, HEADER - 3), Size = UDim2.new(0, TAB_W - 28, 0, 2), Visible = i == 1, Corner = 1}, body)
+            local page = new("Frame", {BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, 0), Visible = i == 1}, body)
+            local tab = {name = name, tabLabel = tl, under = under, page = page, x = tx, colY = {TOP, TOP}}
+            win.tabs[i] = tab
+            widgets[#widgets + 1] = {
+                tab = nil, x = tx, y = 0, w = TAB_W, h = HEADER,
+                click = function() win:setTab(i) end,
+                hover = function(on) if (win.active ~= i) then tl.TextColor3 = (on and C.bright) or C.dim end end
+            }
+        end
+
+        win.setTab = function(self, i)
+            win.active = i
+            for j, t in ipairs(win.tabs) do
+                t.page.Visible = j == i
+                t.tabLabel.TextColor3 = (j == i and C.bright) or C.dim
+                t.under.Visible = j == i
+            end
+        end
+        accentFns[#accentFns + 1] = function(c)
+            for _, t in ipairs(win.tabs) do
+                t.under.BackgroundColor3 = c
+            end
+        end
+
+        -- widget helpers ---------------------------------------------------------
+        local function place(tab, col, h)
+            local y = tab.colY[col]
+            tab.colY[col] = y + h
+            return COL_X[col], y
+        end
+
+        local function addWidget(tab, w)
+            w.tab = tab
+            widgets[#widgets + 1] = w
+            if w.sync then
+                pcall(w.sync)
+            end
+            return w
+        end
+
+        local T = {}
+        T.__index = T
+
+        T.section = function(self, col, text)
+            local x, y = place(self, col, 24)
+            local bar = new("Frame", {BackgroundColor3 = accent, BorderSizePixel = 0, Position = UDim2.new(0, x, 0, y + 3), Size = UDim2.new(0, 3, 0, 11), Corner = 1}, self.page)
+            accentFns[#accentFns + 1] = function(c) bar.BackgroundColor3 = c end
+            label(self.page, string.lower(text), x + 9, y, COL_W - 9, 16, C.text, 11, nil, true)
+            new("Frame", {BackgroundColor3 = C.border, BorderSizePixel = 0, Position = UDim2.new(0, x, 0, y + 17), Size = UDim2.new(0, COL_W, 0, 1)}, self.page)
+        end
+
+        T.toggle = function(self, col, text, get, set)
+            local x, y = place(self, col, 20)
+            -- [autrophic] pill switch with a sliding knob
+            local box = new("Frame", {BackgroundColor3 = C.ctrl, BorderSizePixel = 0, Position = UDim2.new(0, x, 0, y + 3), Size = UDim2.new(0, 24, 0, 12), Corner = 6}, self.page)
+            local knob = new("Frame", {BackgroundColor3 = C.dim, BorderSizePixel = 0, Position = UDim2.new(0, 2, 0, 2), Size = UDim2.new(0, 8, 0, 8), Corner = 4}, box)
+            local lbl = label(self.page, text, x + 32, y, COL_W - 32, 18, C.text, 12)
+            local w = {x = x, y = y, w = COL_W, h = 18}
+            w.sync = function()
+                local on = get() == true
+                box.BackgroundColor3 = (on and accent) or C.ctrl
+                knob.Position = UDim2.new(0, (on and 14) or 2, 0, 2)
+                knob.BackgroundColor3 = (on and C.bright) or C.dim
+                lbl.TextColor3 = (on and C.bright) or C.text
+            end
+            w.click = function()
+                set(not get())
+                w.sync()
+                changed()
+            end
+            w.hover = function(on) if not get() then box.BackgroundColor3 = (on and C.ctrlHov) or C.ctrl end end
+            accentFns[#accentFns + 1] = function() w.sync() end
+            return addWidget(self, w)
+        end
+
+        T.slider = function(self, col, text, minV, maxV, get, set, suffix)
+            suffix = suffix or ""
+            local x, y = place(self, col, 34)
+            label(self.page, text, x, y, COL_W - 60, 14, C.text, 12)
+            local val = label(self.page, "", x + COL_W - 60, y, 60, 14, C.bright, 11, Enum.TextXAlignment.Right)
+            local track = new("Frame", {BackgroundColor3 = C.ctrl, BorderSizePixel = 0, Position = UDim2.new(0, x, 0, y + 18), Size = UDim2.new(0, COL_W, 0, 7), Corner = 3}, self.page)
+            local fill = new("Frame", {BackgroundColor3 = accent, BorderSizePixel = 0, Size = UDim2.new(0, 0, 1, 0), Corner = 3}, track)
+            local w = {x = x, y = y + 12, w = COL_W, h = 18}
+            w.sync = function()
+                local v = get()
+                fill.Size = UDim2.new(math.clamp((v - minV) / (maxV - minV), 0, 1), 0, 1, 0)
+                val.Text = tostring(v) .. suffix
+            end
+            w.drag = function(relX)
+                local f = math.clamp(relX / COL_W, 0, 1)
+                local v = math.floor(minV + ((maxV - minV) * f) + 0.5)
+                if (v ~= get()) then
+                    set(v)
+                    w.sync()
+                    changed()
+                end
+            end
+            w.click = function(relX) slider = w w.drag(relX) end
+            w.hover = function(on) track.BackgroundColor3 = (on and C.ctrlHov) or C.ctrl end
+            accentFns[#accentFns + 1] = function(c) fill.BackgroundColor3 = c end
+            return addWidget(self, w)
+        end
+
+        -- click left half = previous option, right half = next option
+        T.choice = function(self, col, text, options, get, set)
+            local x, y = place(self, col, 26)
+            label(self.page, text, x, y, 110, 22, C.text, 12)
+            local bx, bw = x + 112, COL_W - 112
+            local btn = new("Frame", {BackgroundColor3 = C.ctrl, BorderSizePixel = 0, Position = UDim2.new(0, bx, 0, y + 1), Size = UDim2.new(0, bw, 0, 20), Corner = 4}, self.page)
+            local vl = label(btn, "", 0, 0, bw, 20, C.bright, 12, Enum.TextXAlignment.Center)
+            local w = {x = bx, y = y + 1, w = bw, h = 20}
+            w.sync = function() vl.Text = "<  " .. tostring(get()) .. "  >" end
+            w.click = function(relX)
+                local idx = 1
+                for i, o in ipairs(options) do
+                    if (o == get()) then idx = i end
+                end
+                idx = (relX < (bw / 2) and (idx - 2) % #options + 1) or (idx % #options + 1)
+                set(options[idx])
+                w.sync()
+                changed()
+            end
+            w.hover = function(on) btn.BackgroundColor3 = (on and C.ctrlHov) or C.ctrl end
+            return addWidget(self, w)
+        end
+
+        T.button = function(self, col, text, fn)
+            local x, y = place(self, col, 28)
+            local btn = new("Frame", {BackgroundColor3 = C.ctrl, BorderSizePixel = 0, Position = UDim2.new(0, x, 0, y + 2), Size = UDim2.new(0, COL_W, 0, 22), Corner = 4}, self.page)
+            label(btn, text, 0, 0, COL_W, 22, C.bright, 12, Enum.TextXAlignment.Center)
+            local w = {x = x, y = y + 2, w = COL_W, h = 22}
+            w.click = function()
+                btn.BackgroundColor3 = accent
+                pcall(fn)
+            end
+            w.hover = function(on) btn.BackgroundColor3 = (on and C.ctrlHov) or C.ctrl end
+            return addWidget(self, w)
+        end
+
+        -- [rage 1.4] text field: click it, type, press Enter (or click away) to save
+        T.textbox = function(self, col, text, get, set, maxLen)
+            local x, y = place(self, col, 26)
+            label(self.page, text, x, y, 110, 22, C.text, 12)
+            local bx, bw = x + 112, COL_W - 112
+            local box = new("TextBox", {
+                BackgroundColor3 = C.ctrl,
+                BorderSizePixel = 0,
+                Position = UDim2.new(0, bx, 0, y + 1),
+                Size = UDim2.new(0, bw, 0, 20),
+                Corner = 4,
+                ClearTextOnFocus = false,
+                Font = Enum.Font.Gotham,
+                TextSize = 12,
+                TextColor3 = C.bright,
+                PlaceholderText = "type here",
+                Text = tostring(get() or ""),
+                ClipsDescendants = true
+            }, self.page)
+            local w = {x = bx, y = y + 1, w = bw, h = 20}
+            local editing = false
+            w.sync = function()
+                if not editing then
+                    box.Text = tostring(get() or "")
+                end
+            end
+            local function commit()
+                editing = false
+                MenuState.typing = false
+                local v = tostring(box.Text or ""):gsub("%c", "")
+                v = trimStr(v):sub(1, maxLen or 24)
+                if (v ~= "") then
+                    set(v)
+                    changed()
+                end
+                w.sync()
+            end
+            pcall(function()
+                box.Focused:Connect(function()
+                    editing = true
+                    MenuState.typing = true
+                end)
+                box.FocusLost:Connect(function() commit() end)
+            end)
+            w.click = function()
+                pcall(function() box:CaptureFocus() end) -- Focused event sets the typing flag
+            end
+            w.hover = function(on) box.BackgroundColor3 = (on and C.ctrlHov) or C.ctrl end
+            w.commit = commit
+            w.box = box
+            return addWidget(self, w)
+        end
+
+        T.label = function(self, col, fn, lines)
+            local h = 15 * (lines or 1) + 4
+            local x, y = place(self, col, h)
+            local lbl = label(self.page, "", x, y, COL_W, h - 2, C.dim, 11)
+            lbl.TextYAlignment = Enum.TextYAlignment.Top
+            local w = {x = x, y = y, w = 0, h = 0, refresh = function()
+                local ok, res = pcall(fn)
+                if ok then
+                    lbl.Text = tostring(res)
+                else
+                    lbl.Text = "ERROR: " .. tostring(res)
+                end
+            end}
+            return addWidget(self, w)
+        end
+
+        for _, tab in ipairs(win.tabs) do
+            setmetatable(tab, T)
+        end
+        win:setTab(1)
+
+        -- api --------------------------------------------------------------------
+        win.setAccent = function(self, name)
+            accent = colorOf(name)
+            for _, f in ipairs(accentFns) do
+                pcall(f, accent)
+            end
+        end
+
+        win.syncAll = function(self)
+            for _, w in ipairs(widgets) do
+                if w.sync then pcall(w.sync) end
+            end
+        end
+
+        win.refresh = function(self)
+            if not win.isOpen then return end
+            for _, w in ipairs(widgets) do
+                if w.refresh then pcall(w.refresh) end
+            end
+        end
+
+        win.setOpen = function(self, open)
+            if not open then
+                for _, w in ipairs(widgets) do
+                    if w.box then
+                        pcall(function() w.box:ReleaseFocus() end)
+                    end
+                end
+                MenuState.typing = false
+            end
+            win.isOpen = open
+            gui.Enabled = open
+            slider, dragging = nil, nil
+            setCursor(open)
+        end
+
+        win.toggle = function(self)
+            win:setOpen(not win.isOpen)
+        end
+
+        local bound = {}
+        win.setKey = function(self, k)
+            win.key = k
+            if (not bound[k] and (type(input) == "table") and (type(input.on_key_press) == "function")) then
+                bound[k] = true
+                KeyBus.on(k, function()
+                    local t = nowSafe()
+                    if (alive and (win.key == k) and not typing() and (t >= ignoreUntil)) then
+                        ignoreUntil = t + 0.25
+                        win:toggle()
+                    end
+                end)
+            end
+        end
+        win:setKey(win.key)
+
+        win.step = function(self)
+            local t = nowSafe()
+            local kd = keyDown(win.key)
+            if (kd and not prevKey and not typing() and (t >= ignoreUntil)) then
+                ignoreUntil = t + 0.25
+                win:toggle()
+            end
+            prevKey = kd
+            if not win.isOpen then
+                prevDown = false
+                return
+            end
+
+            local mx, my = pointer()
+            cursor.Position = UDim2.new(0, mx - 3, 0, my - 3)
+            local down = mouseDown()
+            local pressed = down and not prevDown
+            prevDown = down
+            local rx, ry = mx - winX, my - winY
+
+            if not down then
+                slider, dragging = nil, nil
+            elseif slider then
+                slider.drag(rx - slider.x)
+                return
+            elseif dragging then
+                local cw, ch = getScreen()
+                winX = math.clamp(dragging.wx + (mx - dragging.mx), 0, math.max(0, cw - W))
+                winY = math.clamp(dragging.wy + (my - dragging.my), 0, math.max(0, ch - H))
+                frame.Position = UDim2.new(0, winX, 0, winY)
+                return
+            end
+
+            local hit = nil
+            for _, w in ipairs(widgets) do
+                if (w.click and ((w.tab == nil) or (w.tab == win.tabs[win.active]))
+                    and (rx >= w.x) and (rx <= (w.x + w.w)) and (ry >= w.y) and (ry <= (w.y + w.h))) then
+                    hit = w
+                    break
+                end
+            end
+            if (hit ~= hovered) then
+                if (hovered and hovered.hover) then pcall(hovered.hover, false) end
+                if (hit and hit.hover) then pcall(hit.hover, true) end
+                hovered = hit
+            end
+
+            if (pressed and ((t - lastClick) > 0.08)) then
+                lastClick = t
+                if hit then
+                    pcall(hit.click, rx - hit.x)
+                elseif ((rx >= 0) and (rx <= W) and (ry >= 0) and (ry <= HEADER)) then
+                    dragging = {mx = mx, my = my, wx = winX, wy = winY}
+                end
+            end
+        end
+
+        win.destroy = function(self)
+            setCursor(false)
+            pcall(function() gui:Destroy() end)
+        end
+
+        setCursor(true)
+        return win
+    end
+end
+
+-- ----------------------------------------------------------------------------
+-- Menu layout + wiring
+-- ----------------------------------------------------------------------------
+do
+    local saveAt = nil
+    local function markDirty()
+        saveAt = nowSafe() + 1
+    end
+
+    local KEYS = {"RightShift", "Insert", "Delete", "Home", "End", "F1", "F2", "F3", "F4", "RightControl", "LeftAlt"}
+
+    local win = UI.create({
+        accent = Settings.ui.accent,
+        key = Settings.ui.key,
+        tabs = {"Rage", "Jump", "Peek", "Misc", "Ind", "Cfg", "Menu"},
+        onChange = markDirty
+    })
+
+    local function opt(section, key)
+        return function() return Settings[section][key] end, function(v) Settings[section][key] = v end
+    end
+    local function R(key) return opt("resolver", key) end
+    local function J(key) return opt("jump", key) end
+
+    -- Resolver ---------------------------------------------------------------
+    local tR = win.tabs[1]
+    tR:section(1, "Core")
+    tR:toggle(1, "Enable resolver", function() return Options.enabled end, function(v) Resolver.setEnabled(v) end)
+    tR:choice(1, "Mode", MODES, function() return Options.mode end, function(v) Resolver.setMode(v) end)
+    tR:choice(1, "Pitch", {"Auto", "Raw", "Off"}, R("pitch"))
+    tR:toggle(1, "DT series hold", R("dtHold"))
+    tR:slider(1, "DT window", 50, 250, function() return Options.dtWindowMs end, function(v) Options.dtWindowMs = v end, " ms")
+    tR:toggle(1, "Fakepitch counter", R("fakePitch"))
+    tR:toggle(1, "Safe points", R("safe"))
+    tR:slider(1, "Body aim after misses", 0, 5, R("bodyAfter"))
+    tR:slider(1, "Cycle after misses", 1, 5, R("cycleAfter"))
+    tR:slider(1, "Memory half-life", 3, 60, function() return Options.memory end, function(v) Options.memory = v end, " s")
+    tR:section(1, "Rapid DT")
+    tR:toggle(1, "Force DT on every shot", function() return Settings.rapid.enabled end, function(v) Settings.rapid.enabled = v end)
+    tR:slider(1, "Shift ticks", 1, 16, function() return Settings.rapid.shiftTicks end, function(v) Settings.rapid.shiftTicks = v end, " t")
+    tR:toggle(1, "Skip snipers (SSG / AWP)", function() return Settings.rapid.skipSnipers end, function(v) Settings.rapid.skipSnipers = v end)
+    tR:label(1, function() return RapidDT.status() end, 2)
+
+    tR:section(2, "Smart")
+    tR:toggle(2, "Flip side after miss", function() return Options.flipOnMiss end, function(v) Options.flipOnMiss = v Resolver.clear() end)
+    tR:toggle(2, "Side memory", R("sideMemory"))
+    tR:slider(2, "Lethal body aim HP", 0, 100, function() return Options.lethalBaim end, function(v) Options.lethalBaim = v end, " hp")
+    tR:toggle(2, "DT body aim when unsure", R("dtBaim"))
+    tR:toggle(2, "Safe point on jumping enemy", R("airSafe"))
+    tR:toggle(2, "Adaptive multipoint", function() return Options.adaptiveMp end, function(v) Options.adaptiveMp = v Resolver.clear() end)
+    tR:slider(2, "MP aggression", 0, 100, R("mpAggression"))
+    tR:toggle(2, "Drive ragebot multipoint", R("mpGlobal"))
+    tR:toggle(2, "Disable built-in BAim", R("disableBuiltinBaim"))
+    tR:toggle(2, "Hold on defensive flick", R("defensiveHold"))
+    tR:toggle(2, "No-AA legit detect", R("noAaDetect"))
+    tR:toggle(2, "Remember players (rounds)", R("persistMemory"))
+    tR:toggle(2, "Smart DT (body lethal)", R("smartDt"))
+    tR:toggle(2, "Safe point after a miss", R("safeAfterMiss"))
+    tR:toggle(2, "Body aim on jitter after 1 miss", R("jitterBaim"))
+    tR:toggle(2, "Lethal min damage (= target HP)", R("lethalMinDmg"))
+    tR:toggle(2, "Learn from 'unknown' misses", R("unknownAsResolver"))
+    tR:toggle(2, "Hybrid: try game resolver", R("stockHybrid"))
+    tR:toggle(2, "Head first (body only after misses)", R("headFirst"))
+    tR:toggle(2, "Safe point on lethal shots", R("lethalSafe"))
+    tR:label(2, function()
+        local body, head = Resolver.damageInfo()
+        local dmg = (body and string.format("body ~%.0f", body)) or "body ?"
+        dmg = dmg .. ((head and string.format(" / head ~%.0f", head)) or " / head ?")
+        return Resolver.status(false) .. " | remembered: " .. Resolver.memCount() .. "\n" .. Resolver.targetStatus(false) .. "\nlearned dmg: " .. dmg
+    end, 3)
+
+    -- Jump scout -------------------------------------------------------------
+    local tJ = win.tabs[2]
+    local function Jn(key, lo, hi, suffix)
+        return lo, hi, function() return Settings.jump[key] end, function(v) Settings.jump[key] = v end, suffix
+    end
+    tJ:section(1, "While you are in the air")
+    tJ:toggle(1, "Enable jump scout", J("enabled"))
+    tJ:toggle(1, "Only with scout (SSG)", J("scoutOnly"))
+    tJ:choice(1, "Air hitboxes", AIR_HITBOX_MODES, J("airHitboxes"))
+    tJ:toggle(1, "Force body aim in air", J("airBaim"))
+    tJ:toggle(1, "Force safe point in air", J("airSafePoint"))
+    tJ:section(1, "Accuracy")
+    tJ:toggle(1, "Wait for a good moment", J("apexWait"))
+    tJ:toggle(1, "Jump scout indicator", J("jsInd"))
+    tJ:choice(1, "Fire when", {"Smart", "Apex", "Accuracy"}, J("waitMode"))
+    tJ:toggle(1, "Wait for landing when close", J("landWait"))
+    tJ:slider(1, "Max wait per jump", 100, 1000, function() return Settings.jump.maxWait end, function(v) Settings.jump.maxWait = v end, " ms")
+    tJ:slider(1, "Landing distance", 1, 8, function() return Settings.jump.landDist end, function(v) Settings.jump.landDist = v end, " st")
+    tJ:slider(1, "Apex window", Jn("apexWindow", 2, 40, " v"))
+    tJ:toggle(1, "Own air hitchance", J("airHitchanceOn"))
+    tJ:slider(1, "Air hitchance", Jn("airHitchance", 0, 100, "%"))
+    tJ:toggle(1, "Adaptive (spread misses)", J("adaptiveHc"))
+    tJ:toggle(1, "Adaptive on the ground too", J("groundAdaptive"))
+
+    tJ:section(2, "Damage")
+    tJ:toggle(2, "Own air min damage", J("airMinDmgOn"))
+    tJ:slider(2, "Air min damage", Jn("airMinDmg", 1, 120, ""))
+    tJ:section(2, "Live")
+    tJ:label(2, function() return JumpScout.status() end, 4)
+    tJ:button(2, "Reset air learning", function() JumpScout.resetLearning() end)
+    tJ:section(2, "Fake land")
+    tJ:toggle(2, "Fake land (ghost on the ground)", J("fakeLand"))
+    tJ:choice(2, "Fake land when", {"When seen", "Always"}, J("fakeLandMode"))
+    tJ:toggle(2, "Fake land indicator", J("fakeLandInd"))
+    tJ:slider(2, "Fake land choke", 1, 14, function() return Settings.jump.fakeLandChoke end, function(v) Settings.jump.fakeLandChoke = v end, " t")
+    tJ:label(2, function() return "Fake land: " .. tostring(FakeLand.status) end, 2)
+    tJ:section(2, "Auto scout")
+    tJ:toggle(2, "Equip scout every round", J("autoScout"))
+    tJ:label(2, function() return "Auto scout: " .. tostring(AutoScout.status) end, 2)
+    tJ:label(2, function()
+        return "Smart: fires at the top of the jump OR as soon as your weapon is as accurate as in your past air hits (learned). Falling close to the ground: waits and fires on landing. Hitchance via " .. JumpScout.hitchanceApi() .. "."
+    end, 6)
+
+    -- Peek -------------------------------------------------------------------
+    local tP = win.tabs[3]
+    local function P(key) return opt("peek", key) end
+    tP:section(1, "Fake peek")
+    tP:toggle(1, "Enable fake peek", P("enabled"))
+    tP:choice(1, "Key", PEEK_KEYS, P("key"))
+    tP:choice(1, "Key mode", {"Hold", "Toggle", "Auto"}, P("mode"))
+    tP:slider(1, "Auto: look ahead", 0, 400, function() return Settings.peek.autoLead end, function(v) Settings.peek.autoLead = v end, " ms")
+    tP:slider(1, "Auto: max peek time", 200, 3000, function() return Settings.peek.autoMax end, function(v) Settings.peek.autoMax = v end, " ms")
+    tP:slider(1, "Auto: enemy range", 50, 5000, function() return Settings.peek.autoRange end, function(v) Settings.peek.autoRange = v end, " st")
+    tP:slider(1, "Choke while peeking", 1, 14, function() return Settings.peek.choke end, function(v) Settings.peek.choke = v end, " t")
+    tP:slider(1, "Auto: choke", 1, 14, function() return Settings.peek.autoChoke end, function(v) Settings.peek.autoChoke = v end, " t")
+    tP:toggle(1, "Auto: send ghost back", P("autoTeleport"))
+    tP:slider(1, "Max ghost-back distance", 3, 100, function() return Settings.peek.maxBack end, function(v) Settings.peek.maxBack = v end, " st")
+    tP:toggle(1, "Only with DT charged", P("needDt"))
+    tP:section(1, "On your shot")
+    tP:toggle(1, "Shift ticks", P("shift"))
+    tP:slider(1, "Shift amount", 1, 14, function() return Settings.peek.shiftTicks end, function(v) Settings.peek.shiftTicks = v end, " t")
+    tP:toggle(1, "Send ghost back to start", P("teleport"))
+    tP:toggle(1, "Indicator", P("indicator"))
+    tP:toggle(1, "Start point ring", P("ring"))
+
+    local function S(key) return opt("snap", key) end
+    tP:section(2, "Ghost bait")
+    tP:toggle(2, "Enable ghost bait", S("enabled"))
+    tP:choice(2, "Key", PEEK_KEYS, S("key"))
+    tP:choice(2, "Mode", {"Press to mark", "Hold to mark"}, S("markMode"))
+    tP:toggle(2, "Also on mouse click", S("onClick"))
+    tP:slider(2, "Max distance", 5, 100, function() return Settings.snap.maxDist end, function(v) Settings.snap.maxDist = v end, " st")
+    tP:slider(2, "Mark expires after", 2, 30, function() return Settings.snap.markTime end, function(v) Settings.snap.markTime = v end, " s")
+    tP:toggle(2, "Only with DT charged", S("needDt"))
+    tP:toggle(2, "Shift ticks", S("shift"))
+    tP:toggle(2, "Choke while marked", S("chokeMarked"))
+    tP:toggle(2, "Indicator + green ring", function() return Settings.snap.indicator end, function(v) Settings.snap.indicator = v Settings.snap.ring = v end)
+    tP:section(2, "Peek Assist link")
+    tP:toggle(2, "Fake peek with game's Peek Assist", P("assistLink"))
+    tP:choice(2, "Peek Assist key", PEEK_KEYS, P("assistKey"))
+    tP:choice(2, "Peek Assist mode", {"Hold", "Toggle"}, P("assistMode"))
+    tP:slider(2, "Peek Assist time (Hold)", 300, 3000, function() return Settings.peek.assistTime end, function(v) Settings.peek.assistTime = v end, " ms")
+    tP:section(2, "Diagnostics (press your key)")
+    tP:label(2, function()
+        return GhostPeek.status() .. "\n" .. tostring(GhostPeek.why or "-") .. "\nAuto: " .. tostring(GhostPeek.autoDiag) .. "\n" .. DtSnap.status()
+    end, 5)
+    tP:label(2, function()
+        local pk, sk = Settings.peek.key, Settings.snap.key
+        return Keys.lastSeen() .. "\nPeek key " .. pk .. ": " .. Keys.describe(pk) .. "\nBait key " .. sk .. ": " .. Keys.describe(sk)
+    end, 5)
+
+    -- Misc ------------------------------------------------------------------
+    local tM = win.tabs[4]
+    local function M(key) return opt("misc", key) end
+    tM:section(1, "Logs (console)")
+    tM:toggle(1, "Miss log (why you missed)", M("missLog"))
+    tM:toggle(1, "Hit log", M("hitLog"))
+    tM:section(1, "Hitsound")
+    tM:toggle(1, "Hitsound", M("hitsound"))
+    tM:choice(1, "Sound", {"Ping", "Click", "Button", "Custom"}, M("hitsoundName"))
+    tM:textbox(1, "Custom id", function() return Settings.misc.hitsoundId end, function(v) Settings.misc.hitsoundId = (tostring(v):match("%d+") or "") end, 20)
+    tM:slider(1, "Volume", 0, 100, function() return Settings.misc.hitsoundVol end, function(v) Settings.misc.hitsoundVol = v end, "%")
+    tM:button(1, "Test sound", function() Misc.playHit(false) end)
+    tM:section(1, "Bullet tracers")
+    tM:toggle(1, "Tracers", M("tracers"))
+    tM:toggle(1, "Marks on walls", M("tracerWalls"))
+    tM:slider(1, "Tracer time", 300, 5000, function() return Settings.misc.tracerTime end, function(v) Settings.misc.tracerTime = v end, " ms")
+    tM:section(2, "Anti-defensive")
+    tM:toggle(2, "Wait out enemy defensive", M("antiDefensive"))
+    tM:toggle(2, "Show DEF WAIT under crosshair", M("ovrIndicator"))
+    tM:section(2, "Land warning (bhop)")
+    tM:toggle(2, "LAND when seen in the air", M("landWarn"))
+    tM:toggle(2, "Beep", M("landSound"))
+    tM:toggle(2, "Fake peek while landing", M("landPeek"))
+    tM:label(2, function()
+        return "Uses the auto peek detection (Peek tab: look ahead + enemy range). The script cannot pull you down - stop jumping when you see LAND."
+    end, 3)
+    tM:label(2, function()
+        return "When your target flicks (defensive DT), the ragebot waits up to 0.2 s instead of shooting at nothing."
+    end, 3)
+
+    -- Indicators ---------------------------------------------------------------
+    local tI = win.tabs[5]
+    local function I(key) return opt("ind", key) end
+    tI:section(1, "Position & look")
+    tI:slider(1, "Move left / right", -400, 400, function() return Settings.ind.offsetX end, function(v) Settings.ind.offsetX = v end, " px")
+    tI:slider(1, "Move up / down", -300, 300, function() return Settings.ind.offsetY end, function(v) Settings.ind.offsetY = v end, " px")
+    tI:slider(1, "Text size", 8, 18, function() return Settings.ind.size end, function(v) Settings.ind.size = v end, "")
+    tI:choice(1, "Color", {"Accent", "Autrophic", "Red", "Pink", "Violet", "Cyan", "Green", "Yellow", "White"}, I("color"))
+    tI:choice(1, "Font", {"Gotham", "Code", "Arcade", "Source"}, I("font"))
+    tI:toggle(1, "Text outline", I("outline"))
+    tI:toggle(1, "Preview while the menu is open", I("preview"))
+    tI:button(1, "Reset look", function()
+        local d = defaults().ind
+        for k, v in pairs(d) do
+            Settings.ind[k] = v
+        end
+        win:syncAll()
+        markDirty()
+    end)
+    tI:label(1, function()
+        return "Turn on Preview: sample indicators show on screen while you move the sliders. State colors (green / yellow / red) stay; Color changes the rest."
+    end, 4)
+
+    tI:section(2, "Show")
+    tI:toggle(2, "Fake peek", P("indicator"))
+    tI:toggle(2, "Fake peek ring on the ground", P("ring"))
+    tI:toggle(2, "Ghost bait + green ring", function() return Settings.snap.indicator end, function(v) Settings.snap.indicator = v Settings.snap.ring = v end)
+    tI:toggle(2, "LAND warning (bhop)", function() return Settings.misc.landWarn end, function(v) Settings.misc.landWarn = v end)
+    tI:toggle(2, "FAKE LAND", function() return Settings.jump.fakeLandInd end, function(v) Settings.jump.fakeLandInd = v end)
+    tI:toggle(2, "DEF WAIT (anti-defensive)", function() return Settings.misc.ovrIndicator end, function(v) Settings.misc.ovrIndicator = v end)
+    tI:toggle(2, "Jump scout", function() return Settings.jump.jsInd end, function(v) Settings.jump.jsInd = v end)
+    tI:toggle(2, "Bullet tracers", function() return Settings.misc.tracers end, function(v) Settings.misc.tracers = v end)
+    tI:toggle(2, "Tracer marks on walls", function() return Settings.misc.tracerWalls end, function(v) Settings.misc.tracerWalls = v end)
+
+    -- Configs ---------------------------------------------------------------
+    local tK = win.tabs[6]
+    local cfgList = Configs.names -- same table, menu sees new configs at once
+    local sel = cfgList[1] or "-"
+    local newName = ""
+    local delArm = 0
+    local function selected()
+        for _, n in ipairs(cfgList) do
+            if (n == sel) then
+                return sel
+            end
+        end
+        return nil
+    end
+    local function afterApply()
+        Resolver.clear()
+        pcall(Clantag.apply)
+        win:syncAll()
+        markDirty()
+    end
+    local function listOrDash()
+        return ((#cfgList > 0) and cfgList) or {"-"}
+    end
+    local choiceOpts = {}
+    local function refreshChoice()
+        for i = #choiceOpts, 1, -1 do
+            choiceOpts[i] = nil
+        end
+        for i, n in ipairs(listOrDash()) do
+            choiceOpts[i] = n
+        end
+        if not selected() then
+            sel = choiceOpts[1]
+        end
+    end
+    refreshChoice()
+
+    tK:section(1, "Configs")
+    tK:choice(1, "Config", choiceOpts, function() return sel end, function(v) sel = v delArm = 0 end)
+    tK:button(1, "Load", function()
+        if Configs.load(selected()) then
+            afterApply()
+        end
+    end)
+    tK:button(1, "Save (overwrite selected)", function()
+        if selected() then
+            Configs.save(sel)
+        else
+            Configs.status = "no config selected - create one below"
+        end
+    end)
+    tK:button(1, "Delete (click twice)", function()
+        local t = nowSafe()
+        if not selected() then
+            Configs.status = "no config selected"
+        elseif (t - delArm) > 2 then
+            delArm = t
+            Configs.status = "click Delete again to remove '" .. sel .. "'"
+        else
+            delArm = 0
+            Configs.delete(sel)
+            refreshChoice()
+            win:syncAll()
+        end
+    end)
+    tK:section(1, "New config")
+    tK:textbox(1, "Name", function() return newName end, function(v) newName = Configs.cleanName(v) end, 16)
+    tK:button(1, "Create from current settings", function()
+        if Configs.save(newName) then
+            sel = Configs.cleanName(newName)
+            refreshChoice()
+            newName = ""
+            win:syncAll()
+        end
+    end)
+    tK:label(1, function() return ((Configs.status ~= "") and Configs.status) or (#cfgList .. " saved configs") end, 2)
+
+    tK:section(2, "Share")
+    tK:button(2, "Export current settings", function()
+        Configs.exportCode()
+        win:syncAll()
+    end)
+    tK:textbox(2, "Code", function() return Configs.code end, function(v) Configs.code = v end, 20000)
+    tK:button(2, "Import code", function()
+        if Configs.importCode(Configs.code) then
+            afterApply()
+        end
+    end)
+    tK:label(2, function()
+        return "Export makes a short random code (like a2Kq8Zf..) in the Code field (and the clipboard if the game allows). Send it to a friend; he pastes it into Code and presses Import. Menu key and colors are not included."
+    end, 6)
+
+    -- Config -----------------------------------------------------------------
+    local tC = win.tabs[7]
+    tC:section(1, "Menu")
+    tC:choice(1, "Accent", COLOR_NAMES, function() return Settings.ui.accent end, function(v)
+        Settings.ui.accent = v
+        win:setAccent(v)
+    end)
+    tC:choice(1, "Menu key", KEYS, function() return Settings.ui.key end, function(v)
+        Settings.ui.key = v
+        win:setKey(v)
+    end)
+    tC:label(1, function() return "Settings save automatically.\nBuild " .. BUILD_LABEL end, 2)
+    tC:section(1, "Clan tag")
+    tC:toggle(1, "Clan tag", function() return Settings.clantag.enabled end, function(v) Settings.clantag.enabled = v Clantag.apply() end)
+    if (EDITION == "admin") then
+        tC:textbox(1, "Text", function() return Settings.clantag.text end, function(v) Settings.clantag.text = Clantag.clean(v) Clantag.apply() end, 24)
+    else
+        tC:label(1, function() return "Text: " .. USER_TAG .. " (locked)" end, 1)
+    end
+    tC:choice(1, "Animation", Clantag.styles, function() return Settings.clantag.style end, function(v) Settings.clantag.style = v Clantag.apply() end)
+    tC:slider(1, "Speed", 100, 1000, function() return Settings.clantag.speed end, function(v) Settings.clantag.speed = v Clantag.apply() end, " ms")
+    tC:label(1, function() return "Tag: " .. Clantag.status end, 2)
+
+
+    tC:section(2, "Config")
+    tC:button(2, "Save now", function()
+        print("[autrophic] " .. ((Store.save(Settings) and "config saved") or "save not available"))
+    end)
+    tC:button(2, "Apply recommended settings", function()
+        applyRecommended(Settings)
+        Options = Settings.resolver
+        Resolver.clear()
+        win:syncAll()
+        markDirty()
+        print("[autrophic] recommended settings applied")
+    end)
+    tC:button(2, "Reset to defaults", function()
+        local fresh = defaults()
+        for k, v in pairs(fresh) do
+            Settings[k] = v
+        end
+        Options = Settings.resolver
+        Resolver.clear()
+        win:setAccent(Settings.ui.accent)
+        win:setKey(Settings.ui.key)
+        win:syncAll()
+        markDirty()
+    end)
+    tC:button(2, "Resolver statistics", function() Resolver.shotStatistics() end)
+    tC:button(2, "Reset opponent data", function() Resolver.clear() end)
+    tC:button(2, "Forget remembered players", function() Resolver.memClear() end)
+
+    win:syncAll()
+    pcall(Shots.hookEvents)
+
+    -- Events -----------------------------------------------------------------
+    local function normalizeEvent(kind, e, hitbox, extra)
+        if (type(e) ~= "table") then
+            local out = {target = e, hitbox = hitbox}
+            if (kind == "hit") then
+                out.damage = extra
+            else
+                out.reason = extra
+            end
+            return out
+        end
+        return e
+    end
+
+    events.on_tick(function()
+        if alive then
+            pcall(JumpScout.tick)
+            pcall(Misc.tick)
+            pcall(Shots.tick)
+            pcall(GhostPeek.tick)
+            pcall(DtSnap.tick)
+            pcall(FakeLand.tick)
+            pcall(AutoScout.tick)
+            Resolver.tick()
+        end
+    end)
+
+    client.set_event_callback("aim_fire", function(e)
+        if alive then
+            pcall(Shots.fire, "ragebot")
+            pcall(JumpScout.onFire)
+            pcall(Resolver.onFire, e)
+            pcall(Tracers.onFire, e)
+        end
+    end)
+    client.set_event_callback("aim_hit", function(e, hb, dmg)
+        if alive then
+            local hbName = string.lower(tostring(((type(e) == "table") and e.hitbox) or hb or ""))
+            pcall(Misc.playHit, hbName:find("head", 1, true) ~= nil)
+            pcall(Tracers.onResult, normalizeEvent("hit", e, hb, dmg), true)
+            pcall(JumpScout.onResult, true, nil)
+            pcall(Resolver.onFeedback, normalizeEvent("hit", e, hb, dmg), true)
+        end
+    end)
+    client.set_event_callback("aim_miss", function(e, hb, reason)
+        if alive then
+            local ev = normalizeEvent("miss", e, hb, reason)
+            pcall(Tracers.onResult, ev, false)
+            pcall(JumpScout.onResult, false, ev and ev.reason)
+            pcall(Resolver.onFeedback, ev, false)
+        end
+    end)
+
+    local nextLbl = 0
+    client.set_event_callback("paint", function()
+        if not alive then return end
+        pcall(win.step, win)
+        MenuState.open = win.isOpen
+        local t = nowSafe()
+        pcall(GhostPeek.paint)
+        pcall(DtSnap.paint)
+        pcall(Tracers.paint)
+        if (t >= nextLbl) then
+            nextLbl = t + 0.25
+            pcall(Clantag.apply)
+            win:refresh()
+        end
+        if (saveAt and (t >= saveAt)) then
+            saveAt = nil
+            Store.save(Settings)
+        end
+    end)
+
+    pcall(client.set_event_callback, "round_start", function()
+        if alive then
+            pcall(AutoScout.arm)
+        end
+    end)
+
+    client.set_event_callback("shutdown", function()
+        if not alive then return end
+        Store.save(Settings)
+        alive = false
+        pcall(JumpScout.stop)
+        pcall(Resolver.stop)
+        pcall(GhostPeek.destroy)
+        pcall(DtSnap.destroy)
+        pcall(Clantag.stop)
+        pcall(Misc.destroy)
+        pcall(FakeLand.release, "off")
+        pcall(Tracers.destroy)
+        pcall(win.destroy, win)
+    end)
+
+    print("[autrophic] loaded " .. BUILD_LABEL .. " | menu: " .. Settings.ui.key)
+end
