@@ -1,0 +1,2706 @@
+local Players = game:GetService('Players')
+local RunService = game:GetService('RunService')
+local TextService = game:GetService('TextService')
+local TweenService = game:GetService('TweenService')
+local UserInputService = game:GetService('UserInputService')
+local HttpService = game:GetService('HttpService')
+local CoreGui = game:GetService('CoreGui')
+
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+local Library = {}
+local Utility = {}
+local Themes = {
+    Default = {
+        BackgroundColor = Color3.fromRGB(25, 25, 25),
+        SidebarColor = Color3.fromRGB(30, 30, 30),
+        PrimaryTextColor = Color3.fromRGB(255, 255, 255),
+        SecondaryTextColor = Color3.fromRGB(135, 135, 135),
+        UIStrokeColor = Color3.fromRGB(60, 60, 60),
+        PrimaryElementColor = Color3.fromRGB(30, 30, 30),
+        SecondaryElementColor = Color3.fromRGB(50, 50, 50),
+        OtherElementColor = Color3.fromRGB(25, 25, 25),
+        ScrollBarColor = Color3.fromRGB(125, 125, 125),
+        PromptColor = Color3.fromRGB(40, 40, 40),
+        NotificationColor = Color3.fromRGB(25, 25, 25),
+        NotificationUIStrokeColor = Color3.fromRGB(125, 125, 125),
+    },
+    Lighter = {
+        BackgroundColor = Color3.fromRGB(40, 40, 40),
+        SidebarColor = Color3.fromRGB(45, 45, 45),
+        PrimaryTextColor = Color3.fromRGB(255, 255, 255),
+        SecondaryTextColor = Color3.fromRGB(135, 135, 135),
+        UIStrokeColor = Color3.fromRGB(80, 80, 80),
+        PrimaryElementColor = Color3.fromRGB(45, 45, 45),
+        SecondaryElementColor = Color3.fromRGB(65, 65, 65),
+        OtherElementColor = Color3.fromRGB(40, 40, 40),
+        ScrollBarColor = Color3.fromRGB(125, 125, 125),
+        PromptColor = Color3.fromRGB(60, 60, 60),
+        NotificationColor = Color3.fromRGB(40, 40, 40),
+        NotificationUIStrokeColor = Color3.fromRGB(125, 125, 125),
+    },
+    Light = {
+        BackgroundColor = Color3.fromRGB(255, 255, 255),
+        SidebarColor = Color3.fromRGB(200, 200, 200),
+        PrimaryTextColor = Color3.fromRGB(0, 0, 0),
+        SecondaryTextColor = Color3.fromRGB(75, 75, 75),
+        UIStrokeColor = Color3.fromRGB(0, 0, 0),
+        PrimaryElementColor = Color3.fromRGB(200, 200, 200),
+        SecondaryElementColor = Color3.fromRGB(150, 150, 150),
+        OtherElementColor = Color3.fromRGB(255, 255, 255),
+        ScrollBarColor = Color3.fromRGB(125, 125, 125),
+        PromptColor = Color3.fromRGB(200, 200, 200),
+        NotificationColor = Color3.fromRGB(255, 255, 255),
+        NotificationUIStrokeColor = Color3.fromRGB(0, 0, 0),
+    },
+    ['Light+'] = {
+        BackgroundColor = Color3.fromRGB(255, 255, 255),
+        SidebarColor = Color3.fromRGB(255, 255, 255),
+        PrimaryTextColor = Color3.fromRGB(0, 0, 0),
+        SecondaryTextColor = Color3.fromRGB(75, 75, 75),
+        UIStrokeColor = Color3.fromRGB(0, 0, 0),
+        PrimaryElementColor = Color3.fromRGB(255, 255, 255),
+        SecondaryElementColor = Color3.fromRGB(200, 200, 200),
+        OtherElementColor = Color3.fromRGB(255, 255, 255),
+        ScrollBarColor = Color3.fromRGB(125, 125, 125),
+        PromptColor = Color3.fromRGB(255, 255, 255),
+        NotificationColor = Color3.fromRGB(255, 255, 255),
+        NotificationUIStrokeColor = Color3.fromRGB(0, 0, 0),
+    },
+    Discord = {
+        BackgroundColor = Color3.fromRGB(54, 57, 63),
+        SidebarColor = Color3.fromRGB(44, 49, 54),
+        PrimaryTextColor = Color3.fromRGB(255, 255, 255),
+        SecondaryTextColor = Color3.fromRGB(110, 110, 115),
+        UIStrokeColor = Color3.fromRGB(75, 75, 75),
+        PrimaryElementColor = Color3.fromRGB(48, 52, 57),
+        SecondaryElementColor = Color3.fromRGB(59, 65, 72),
+        OtherElementColor = Color3.fromRGB(54, 57, 63),
+        ScrollBarColor = Color3.fromRGB(125, 125, 125),
+        PromptColor = Color3.fromRGB(74, 77, 83),
+        NotificationColor = Color3.fromRGB(54, 57, 63),
+        NotificationUIStrokeColor = Color3.fromRGB(75, 75, 75),
+    },
+    ['Red And Black'] = {
+        BackgroundColor = Color3.fromRGB(0, 0, 0),
+        SidebarColor = Color3.fromRGB(0, 0, 0),
+        PrimaryTextColor = Color3.fromRGB(255, 255, 255),
+        SecondaryTextColor = Color3.fromRGB(135, 135, 135),
+        UIStrokeColor = Color3.fromRGB(255, 0, 0),
+        PrimaryElementColor = Color3.fromRGB(34, 31, 31),
+        SecondaryElementColor = Color3.fromRGB(50, 50, 50),
+        OtherElementColor = Color3.fromRGB(25, 25, 25),
+        ScrollBarColor = Color3.fromRGB(255, 0, 0),
+        PromptColor = Color3.fromRGB(40, 40, 40),
+        NotificationColor = Color3.fromRGB(255, 0, 0),
+        NotificationUIStrokeColor = Color3.fromRGB(255, 0, 0),
+    },
+    ['Nordic Dark'] = {
+        BackgroundColor = Color3.fromRGB(25, 30, 35),
+        SidebarColor = Color3.fromRGB(20, 25, 30),
+        PrimaryTextColor = Color3.fromRGB(255, 255, 255),
+        SecondaryTextColor = Color3.fromRGB(135, 135, 135),
+        UIStrokeColor = Color3.fromRGB(50, 60, 70),
+        PrimaryElementColor = Color3.fromRGB(30, 35, 40),
+        SecondaryElementColor = Color3.fromRGB(50, 55, 60),
+        OtherElementColor = Color3.fromRGB(25, 30, 35),
+        ScrollBarColor = Color3.fromRGB(100, 105, 110),
+        PromptColor = Color3.fromRGB(45, 50, 55),
+        NotificationColor = Color3.fromRGB(25, 30, 35),
+        NotificationUIStrokeColor = Color3.fromRGB(50, 60, 70),
+    },
+    ['Nordic Light'] = {
+        BackgroundColor = Color3.fromRGB(67, 75, 94),
+        SidebarColor = Color3.fromRGB(62, 67, 86),
+        PrimaryTextColor = Color3.fromRGB(255, 255, 255),
+        SecondaryTextColor = Color3.fromRGB(135, 135, 135),
+        UIStrokeColor = Color3.fromRGB(92, 97, 116),
+        PrimaryElementColor = Color3.fromRGB(62, 67, 86),
+        SecondaryElementColor = Color3.fromRGB(82, 87, 106),
+        OtherElementColor = Color3.fromRGB(67, 75, 94),
+        ScrollBarColor = Color3.fromRGB(100, 105, 110),
+        PromptColor = Color3.fromRGB(62, 67, 86),
+        NotificationColor = Color3.fromRGB(67, 75, 94),
+        NotificationUIStrokeColor = Color3.fromRGB(67, 75, 94),
+    },
+    Purple = {
+        BackgroundColor = Color3.fromRGB(30, 30, 45),
+        SidebarColor = Color3.fromRGB(40, 40, 60),
+        PrimaryTextColor = Color3.fromRGB(255, 255, 255),
+        SecondaryTextColor = Color3.fromRGB(135, 135, 135),
+        UIStrokeColor = Color3.fromRGB(60, 60, 80),
+        PrimaryElementColor = Color3.fromRGB(40, 40, 60),
+        SecondaryElementColor = Color3.fromRGB(60, 60, 80),
+        OtherElementColor = Color3.fromRGB(30, 30, 45),
+        ScrollBarColor = Color3.fromRGB(100, 105, 110),
+        PromptColor = Color3.fromRGB(50, 50, 65),
+        NotificationColor = Color3.fromRGB(30, 30, 45),
+        NotificationUIStrokeColor = Color3.fromRGB(60, 60, 80),
+    },
+    Sentinel = {
+        BackgroundColor = Color3.fromRGB(30, 30, 30),
+        SidebarColor = Color3.fromRGB(25, 25, 25),
+        PrimaryTextColor = Color3.fromRGB(130, 190, 130),
+        SecondaryTextColor = Color3.fromRGB(230, 35, 70),
+        UIStrokeColor = Color3.fromRGB(50, 50, 50),
+        PrimaryElementColor = Color3.fromRGB(25, 25, 25),
+        SecondaryElementColor = Color3.fromRGB(35, 35, 35),
+        OtherElementColor = Color3.fromRGB(30, 30, 30),
+        ScrollBarColor = Color3.fromRGB(70, 70, 70),
+        PromptColor = Color3.fromRGB(50, 50, 50),
+        NotificationColor = Color3.fromRGB(30, 30, 30),
+        NotificationUIStrokeColor = Color3.fromRGB(50, 50, 50),
+    },
+    ['Synapse X'] = {
+        BackgroundColor = Color3.fromRGB(50, 50, 50),
+        SidebarColor = Color3.fromRGB(50, 50, 50),
+        PrimaryTextColor = Color3.fromRGB(255, 255, 255),
+        SecondaryTextColor = Color3.fromRGB(125, 125, 125),
+        UIStrokeColor = Color3.fromRGB(70, 70, 70),
+        PrimaryElementColor = Color3.fromRGB(60, 60, 60),
+        SecondaryElementColor = Color3.fromRGB(80, 80, 80),
+        OtherElementColor = Color3.fromRGB(50, 50, 50),
+        ScrollBarColor = Color3.fromRGB(70, 70, 70),
+        PromptColor = Color3.fromRGB(70, 70, 70),
+        NotificationColor = Color3.fromRGB(50, 50, 50),
+        NotificationUIStrokeColor = Color3.fromRGB(70, 70, 70),
+    },
+    Krnl = {
+        BackgroundColor = Color3.fromRGB(40, 40, 40),
+        SidebarColor = Color3.fromRGB(30, 30, 30),
+        PrimaryTextColor = Color3.fromRGB(255, 255, 255),
+        SecondaryTextColor = Color3.fromRGB(125, 125, 125),
+        UIStrokeColor = Color3.fromRGB(60, 60, 60),
+        PrimaryElementColor = Color3.fromRGB(30, 30, 30),
+        SecondaryElementColor = Color3.fromRGB(40, 40, 40),
+        OtherElementColor = Color3.fromRGB(40, 40, 40),
+        ScrollBarColor = Color3.fromRGB(60, 60, 60),
+        PromptColor = Color3.fromRGB(60, 60, 60),
+        NotificationColor = Color3.fromRGB(40, 40, 40),
+        NotificationUIStrokeColor = Color3.fromRGB(60, 60, 60),
+    },
+    ['Script-Ware'] = {
+        BackgroundColor = Color3.fromRGB(30, 30, 30),
+        SidebarColor = Color3.fromRGB(35, 35, 35),
+        PrimaryTextColor = Color3.fromRGB(0, 125, 255),
+        SecondaryTextColor = Color3.fromRGB(255, 255, 255),
+        UIStrokeColor = Color3.fromRGB(50, 50, 50),
+        PrimaryElementColor = Color3.fromRGB(35, 35, 35),
+        SecondaryElementColor = Color3.fromRGB(45, 45, 45),
+        OtherElementColor = Color3.fromRGB(30, 30, 30),
+        ScrollBarColor = Color3.fromRGB(50, 50, 50),
+        PromptColor = Color3.fromRGB(50, 50, 50),
+        NotificationColor = Color3.fromRGB(30, 30, 30),
+        NotificationUIStrokeColor = Color3.fromRGB(50, 50, 50),
+    },
+    Kiriot = {
+        BackgroundColor = Color3.fromRGB(35, 35, 35),
+        SidebarColor = Color3.fromRGB(30, 30, 30),
+        PrimaryTextColor = Color3.fromRGB(255, 255, 255),
+        SecondaryTextColor = Color3.fromRGB(135, 135, 135),
+        UIStrokeColor = Color3.fromRGB(255, 170, 60),
+        PrimaryElementColor = Color3.fromRGB(30, 30, 30),
+        SecondaryElementColor = Color3.fromRGB(50, 50, 50),
+        OtherElementColor = Color3.fromRGB(25, 25, 25),
+        ScrollBarColor = Color3.fromRGB(125, 125, 125),
+        PromptColor = Color3.fromRGB(40, 40, 40),
+        NotificationColor = Color3.fromRGB(25, 25, 25),
+        NotificationUIStrokeColor = Color3.fromRGB(255, 170, 60),
+    },
+}
+
+local UIName = 'Polar | .lua'
+local NotificationGuiName = UIName .. ' | Notifications'
+local ToggleGuiName = UIName .. ' | MobileToggle'
+local MemoryFiles = {}
+local ActiveConnections = {}
+local Config = {}
+local ConfigUpdates = {}
+local ConfigFolderPath = nil
+local ActiveTheme = Themes.Default
+local NotificationTransparency = 0
+local NotificationAmount = 0
+local IsMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+
+local function GetUiParent()
+    if type(gethui) == 'function' then
+        local ok, result = pcall(gethui)
+        if ok and typeof(result) == 'Instance' then
+            return result
+        end
+    end
+    if LocalPlayer and LocalPlayer:FindFirstChild('PlayerGui') then
+        local ok, result = pcall(function()
+            return CoreGui
+        end)
+        if ok and typeof(result) == 'Instance' then
+            return result
+        end
+        return LocalPlayer.PlayerGui
+    end
+    return CoreGui
+end
+
+local function SafeWriteFile(path, content)
+    if not path then
+        return false
+    end
+    if type(writefile) == 'function' then
+        local ok = pcall(writefile, path, content)
+        if ok then
+            return true
+        end
+    end
+    MemoryFiles[path] = content
+    return true
+end
+
+local function SafeReadFile(path)
+    if not path then
+        return nil
+    end
+    if type(isfile) == 'function' and type(readfile) == 'function' then
+        local existsOk, exists = pcall(isfile, path)
+        if existsOk and exists then
+            local readOk, data = pcall(readfile, path)
+            if readOk and type(data) == 'string' then
+                return data
+            end
+        end
+    end
+    return MemoryFiles[path]
+end
+
+local function SafeDelFile(path)
+    if not path then
+        return
+    end
+    if type(isfile) == 'function' and type(delfile) == 'function' then
+        local existsOk, exists = pcall(isfile, path)
+        if existsOk and exists then
+            pcall(delfile, path)
+        end
+    end
+    MemoryFiles[path] = nil
+end
+
+local function SafeMakeFolder(folder)
+    if not folder then
+        return
+    end
+    if type(isfolder) == 'function' and type(makefolder) == 'function' then
+        local existsOk, exists = pcall(isfolder, folder)
+        if existsOk and not exists then
+            pcall(makefolder, folder)
+        end
+    end
+end
+
+local function SafeListFiles(folder)
+    if not folder then
+        return {}
+    end
+    if type(isfolder) == 'function' and type(listfiles) == 'function' then
+        local existsOk, exists = pcall(isfolder, folder)
+        if existsOk and exists then
+            local ok, files = pcall(listfiles, folder)
+            if ok and type(files) == 'table' then
+                return files
+            end
+        end
+    end
+    local results = {}
+    for path in pairs(MemoryFiles) do
+        if path:sub(1, #folder + 1) == folder .. '/' or path:sub(1, #folder + 1) == folder .. '\\' then
+            table.insert(results, path)
+        end
+    end
+    return results
+end
+
+local function IsPointerDownType(inputType)
+    return inputType == Enum.UserInputType.MouseButton1 or inputType == Enum.UserInputType.Touch
+end
+
+local function IsPointerMoveType(inputType)
+    return inputType == Enum.UserInputType.MouseMovement or inputType == Enum.UserInputType.Touch
+end
+
+local function TrackConnection(conn)
+    table.insert(ActiveConnections, conn)
+    return conn
+end
+
+function Utility:Tween(instance, properties, duration, ...)
+    local info = TweenInfo.new(duration or 0.25, ...)
+    local tween = TweenService:Create(instance, info, properties)
+    tween:Play()
+    return tween
+end
+
+function Utility:Darken(color)
+    local h, s, v = color:ToHSV()
+    v = math.clamp(v - 0.03, 0, 1)
+    return Color3.fromHSV(h, s, v)
+end
+
+function Utility:Lighten(color)
+    local h, s, v = color:ToHSV()
+    v = math.clamp(v + 0.03, 0, 1)
+    return Color3.fromHSV(h, s, v)
+end
+
+function Utility:SplitColor(color)
+    return {
+        math.floor(color.R * 255 + 0.5),
+        math.floor(color.G * 255 + 0.5),
+        math.floor(color.B * 255 + 0.5),
+    }
+end
+
+function Utility:JoinColor(tbl)
+    return Color3.fromRGB(tbl[1] or 0, tbl[2] or 0, tbl[3] or 0)
+end
+
+function Utility:Create(className, properties, children)
+    local object = Instance.new(className)
+    for prop, val in pairs(properties or {}) do
+        if prop ~= 'Parent' then
+            object[prop] = val
+        end
+    end
+    for _, child in ipairs(children or {}) do
+        child.Parent = object
+    end
+    if properties and properties.Parent then
+        object.Parent = properties.Parent
+    end
+    return object
+end
+
+function Utility:EnableDragging(frame, dragHandle)
+    local target = dragHandle or frame
+    local dragging = false
+    local dragStart = nil
+    local startPos = nil
+    local activeInput = nil
+
+    local function updatePosition(input)
+        if not dragging or not dragStart or not startPos then
+            return
+        end
+        local delta = input.Position - dragStart
+        frame.Position = UDim2.new(
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
+        )
+    end
+
+    TrackConnection(target.InputBegan:Connect(function(input)
+        if IsPointerDownType(input.UserInputType) then
+            dragging = true
+            activeInput = input
+            dragStart = input.Position
+            startPos = frame.Position
+        end
+    end))
+
+    TrackConnection(target.InputChanged:Connect(function(input)
+        if IsPointerMoveType(input.UserInputType) and input == activeInput then
+            updatePosition(input)
+        end
+    end))
+
+    TrackConnection(UserInputService.InputChanged:Connect(function(input)
+        if dragging and IsPointerMoveType(input.UserInputType) and (input == activeInput or input.UserInputType == Enum.UserInputType.Touch) then
+            updatePosition(input)
+        end
+    end))
+
+    TrackConnection(UserInputService.InputEnded:Connect(function(input)
+        if input == activeInput or (dragging and IsPointerDownType(input.UserInputType)) then
+            dragging = false
+            activeInput = nil
+        end
+    end))
+end
+
+function Utility:DestroyUI()
+    for _, conn in ipairs(ActiveConnections) do
+        pcall(function()
+            conn:Disconnect()
+        end)
+    end
+    table.clear(ActiveConnections)
+
+    local parent = GetUiParent()
+    for _, name in ipairs({ UIName, NotificationGuiName, ToggleGuiName }) do
+        local found = parent:FindFirstChild(name)
+        if found then
+            found:Destroy()
+        end
+        local coreFound = CoreGui:FindFirstChild(name)
+        if coreFound then
+            coreFound:Destroy()
+        end
+    end
+end
+
+function Utility:ToggleUI()
+    local parent = GetUiParent()
+    local gui = parent:FindFirstChild(UIName) or CoreGui:FindFirstChild(UIName)
+    if gui then
+        gui.Enabled = not gui.Enabled
+    end
+end
+
+local function ResolveTheme(themeInput)
+    if not themeInput then
+        return Themes.Default
+    end
+    if type(themeInput) == 'table' then
+        Themes.Custom = themeInput
+        return themeInput
+    end
+    if type(themeInput) == 'string' then
+        local lower = themeInput:lower()
+        for name, tbl in pairs(Themes) do
+            if name:lower() == lower then
+                return tbl
+            end
+        end
+    end
+    return Themes.Default
+end
+
+local function SaveCurrentTheme(themeTbl)
+    local encoded = {}
+    for key, colorVal in pairs(themeTbl) do
+        if typeof(colorVal) == 'Color3' then
+            encoded[key] = Utility:SplitColor(colorVal)
+        end
+    end
+    local jsonStr = HttpService:JSONEncode(encoded)
+    SafeWriteFile('VisualUILibraryCurrentTheme.json', jsonStr)
+    Config['Theme_4z3s4QrUhfqt703FmiAe'] = jsonStr
+end
+
+local function LoadSavedTheme()
+    local raw = SafeReadFile('VisualUILibraryCurrentTheme.json')
+    if raw then
+        local ok, decoded = pcall(function()
+            return HttpService:JSONDecode(raw)
+        end)
+        if ok and type(decoded) == 'table' then
+            local restored = {}
+            for k, v in pairs(decoded) do
+                if type(v) == 'table' and #v >= 3 then
+                    restored[k] = Utility:JoinColor(v)
+                end
+            end
+            if next(restored) then
+                return restored
+            end
+        end
+    end
+    return ActiveTheme
+end
+
+function Library:DestroyUI()
+    Utility:DestroyUI()
+end
+
+function Library:ToggleUI()
+    Utility:ToggleUI()
+end
+
+function Library:SetTransparency(transparency, notificationBool)
+    local parent = GetUiParent()
+    local ui = parent:FindFirstChild(UIName) or CoreGui:FindFirstChild(UIName)
+    if not ui then
+        return
+    end
+    local blacklist = {
+        UIPadding = true,
+        UICorner = true,
+        UIStroke = true,
+        UIListLayout = true,
+        Folder = true,
+    }
+    for _, item in ipairs(ui:GetDescendants()) do
+        if not blacklist[item.ClassName] and item:IsA('GuiObject') then
+            if item.BackgroundTransparency ~= 1 and transparency < 0.95 then
+                Utility:Tween(item, { BackgroundTransparency = transparency }, 0.25)
+            end
+        end
+    end
+    if notificationBool then
+        NotificationTransparency = transparency
+    end
+end
+
+function Library:CreateNotification(title, text, duration)
+    title = title or 'Title'
+    text = text or 'Text'
+    duration = duration or 5
+    local theme = LoadSavedTheme()
+
+    task.spawn(function()
+        local parent = GetUiParent()
+        local holderGui = parent:FindFirstChild(NotificationGuiName)
+        if not holderGui then
+            holderGui = Utility:Create('ScreenGui', {
+                Name = NotificationGuiName,
+                Parent = parent,
+                ResetOnSpawn = false,
+                ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+            })
+        end
+
+        NotificationAmount = NotificationAmount + 1
+        local notifIndex = NotificationAmount
+        local textBounds = TextService:GetTextSize(text, 14, Enum.Font.Gotham, Vector2.new(286, math.huge))
+        local cardWidth = IsMobile and 260 or 300
+        local cardHeight = math.max(54, textBounds.Y + 34)
+
+        local offsetY = -20
+        for _, child in ipairs(holderGui:GetChildren()) do
+            if child:IsA('Frame') then
+                offsetY = offsetY - (child.AbsoluteSize.Y + 6)
+            end
+        end
+
+        local card = Utility:Create('Frame', {
+            Parent = holderGui,
+            Name = 'Notification' .. tostring(notifIndex),
+            BackgroundColor3 = theme.NotificationColor or theme.BackgroundColor,
+            BorderSizePixel = 0,
+            Position = UDim2.new(1, cardWidth + 20, 1, offsetY),
+            Size = UDim2.new(0, cardWidth, 0, cardHeight),
+            BackgroundTransparency = NotificationTransparency,
+            AnchorPoint = Vector2.new(1, 1),
+        }, {
+            Utility:Create('UICorner', {
+                CornerRadius = UDim.new(0, 6),
+            }),
+            Utility:Create('UIStroke', {
+                ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual,
+                Color = theme.NotificationUIStrokeColor or theme.UIStrokeColor,
+                LineJoinMode = Enum.LineJoinMode.Round,
+                Thickness = 1,
+            }),
+            Utility:Create('TextLabel', {
+                Name = 'Title',
+                BackgroundTransparency = 1,
+                Position = UDim2.new(0, 8, 0, 4),
+                Size = UDim2.new(1, -16, 0, 20),
+                Font = Enum.Font.GothamBold,
+                Text = title,
+                TextColor3 = theme.PrimaryTextColor,
+                TextSize = 15,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+            }),
+            Utility:Create('TextLabel', {
+                Name = 'Body',
+                BackgroundTransparency = 1,
+                Position = UDim2.new(0, 8, 0, 24),
+                Size = UDim2.new(1, -16, 1, -28),
+                Font = Enum.Font.Gotham,
+                Text = text,
+                TextWrapped = true,
+                TextColor3 = theme.SecondaryTextColor,
+                TextSize = 13,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextYAlignment = Enum.TextYAlignment.Top,
+            }),
+        })
+
+        Utility:Tween(card, { Position = UDim2.new(1, -16, 1, offsetY) }, 0.35)
+        task.wait(math.max(0.5, duration - 0.8))
+        if card and card.Parent then
+            Utility:Tween(card, { Position = UDim2.new(1, cardWidth + 20, 1, card.Position.Y.Offset) }, 0.35)
+            task.wait(0.4)
+            if card and card.Parent then
+                card:Destroy()
+            end
+        end
+    end)
+end
+
+function Library:CreatePrompt(promptType, title, text, ...)
+    title = title or 'Title'
+    text = text or 'Text'
+    local args = { ... }
+    local theme = LoadSavedTheme()
+    local parent = GetUiParent()
+    local gui = parent:FindFirstChild(UIName)
+    if not gui then
+        return
+    end
+    local promptHolder = gui:FindFirstChild('Main') and gui.Main:FindFirstChild('PromptHolder')
+    if not promptHolder then
+        return
+    end
+
+    for _, child in ipairs(promptHolder:GetChildren()) do
+        if child:IsA('Frame') then
+            child:Destroy()
+        end
+    end
+
+    promptHolder.Visible = true
+    Utility:Tween(promptHolder, { BackgroundTransparency = 0.25 }, 0.2)
+
+    local frame = Utility:Create('Frame', {
+        Name = 'PromptFrame',
+        Parent = promptHolder,
+        BackgroundColor3 = theme.PromptColor,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.5, 0, 0.5, 0),
+        BorderSizePixel = 0,
+        ZIndex = 101,
+        BackgroundTransparency = NotificationTransparency,
+        Size = UDim2.new(0, 0, 0, 0),
+    }, {
+        Utility:Create('UICorner', {
+            Name = 'PromptCorner',
+            CornerRadius = UDim.new(0, 8),
+        }),
+        Utility:Create('UIStroke', {
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual,
+            Color = theme.UIStrokeColor,
+            Thickness = 1,
+        }),
+        Utility:Create('TextLabel', {
+            Name = 'PromptTitle',
+            BackgroundTransparency = 1,
+            TextWrapped = true,
+            AnchorPoint = Vector2.new(0.5, 0),
+            Position = UDim2.new(0.5, 0, 0, 8),
+            Size = UDim2.new(1, -20, 0, 24),
+            Font = Enum.Font.GothamBold,
+            Text = title,
+            TextColor3 = theme.PrimaryTextColor,
+            TextSize = 18,
+            ZIndex = 102,
+        }),
+        Utility:Create('TextLabel', {
+            Name = 'PromptText',
+            BackgroundTransparency = 1,
+            TextWrapped = true,
+            AnchorPoint = Vector2.new(0.5, 0),
+            Position = UDim2.new(0.5, 0, 0, 34),
+            Size = UDim2.new(1, -24, 0, 68),
+            Font = Enum.Font.Gotham,
+            Text = text,
+            TextColor3 = theme.SecondaryTextColor,
+            TextSize = 14,
+            ZIndex = 102,
+        }),
+    })
+
+    local function closePrompt(callback)
+        if type(callback) == 'function' then
+            pcall(callback)
+        end
+        Utility:Tween(frame, { Size = UDim2.new(0, 0, 0, 0), BackgroundTransparency = 1 }, 0.2)
+        Utility:Tween(promptHolder, { BackgroundTransparency = 1 }, 0.2)
+        task.wait(0.22)
+        if frame and frame.Parent then
+            frame:Destroy()
+        end
+        if promptHolder and promptHolder.Parent then
+            promptHolder.Visible = false
+        end
+    end
+
+    local function addButton(btnText, pos, size, callback)
+        local btn = Utility:Create('TextButton', {
+            Parent = frame,
+            BackgroundColor3 = theme.SecondaryElementColor,
+            Text = btnText or 'OK',
+            Font = Enum.Font.Gotham,
+            TextColor3 = theme.PrimaryTextColor,
+            Position = pos,
+            Size = size,
+            BorderSizePixel = 0,
+            TextSize = 14,
+            ZIndex = 103,
+            AutoButtonColor = true,
+        }, {
+            Utility:Create('UICorner', {
+                CornerRadius = UDim.new(0, 5),
+            }),
+            Utility:Create('UIStroke', {
+                ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+                Color = theme.UIStrokeColor,
+                Thickness = 1,
+            }),
+        })
+        btn.MouseButton1Click:Connect(function()
+            closePrompt(callback)
+        end)
+    end
+
+    if promptType == 'Text' then
+        addButton(args[1] or 'Close', UDim2.new(0, 12, 1, -40), UDim2.new(1, -24, 0, 30), nil)
+    elseif promptType == 'OneButton' then
+        local pack = type(args[1]) == 'table' and args[1] or args
+        addButton(pack[1] or 'OK', UDim2.new(0, 12, 1, -40), UDim2.new(1, -24, 0, 30), pack[2])
+    elseif promptType == 'TwoButton' then
+        local pack = type(args[1]) == 'table' and args[1] or args
+        addButton(pack[1] or 'Yes', UDim2.new(0, 12, 1, -40), UDim2.new(0.5, -16, 0, 30), pack[2])
+        addButton(pack[3] or 'No', UDim2.new(0.5, 4, 1, -40), UDim2.new(0.5, -16, 0, 30), pack[4])
+    end
+
+    Utility:Tween(frame, { Size = UDim2.new(0, 300, 0, 152) }, 0.25)
+end
+
+function Library:SaveConfig(name)
+    if not name or name == '' then
+        Library:CreateNotification('Config Not Saved', 'Masukkan nama config terlebih dahulu.', 4)
+        return
+    end
+    local folder = ConfigFolderPath or 'VisualUILibraryConfigs'
+    SafeMakeFolder(folder)
+    local path = folder .. '/' .. name .. '.json'
+
+    local function writeNow()
+        SafeWriteFile(path, HttpService:JSONEncode(Config))
+        Library:CreateNotification('Saved Config', 'Berhasil menyimpan "' .. name .. '.json".', 4)
+    end
+
+    if SafeReadFile(path) then
+        Library:CreatePrompt('TwoButton', 'Overwrite Config', 'Config sudah ada. Timpa file ini?', {
+            'Yes',
+            writeNow,
+            'No',
+            function()
+                Library:CreateNotification('Config Not Saved', 'Penyimpanan dibatalkan.', 3)
+            end,
+        })
+    else
+        writeNow()
+    end
+end
+
+function Library:LoadConfig(name)
+    if not name or name == '' then
+        return
+    end
+    local folder = ConfigFolderPath or 'VisualUILibraryConfigs'
+    local path = folder .. '/' .. name .. '.json'
+    local raw = SafeReadFile(path)
+    if not raw then
+        Library:CreateNotification('Config Not Loaded', 'Config tidak ditemukan.', 4)
+        return
+    end
+
+    Library:CreatePrompt('TwoButton', 'Load Config', 'Muat konfigurasi "' .. name .. '"?', {
+        'Yes',
+        function()
+            local ok, decoded = pcall(function()
+                return HttpService:JSONDecode(raw)
+            end)
+            if ok and type(decoded) == 'table' then
+                for key, val in pairs(decoded) do
+                    if key == 'Theme_4z3s4QrUhfqt703FmiAe' and type(val) == 'string' then
+                        local tOk, tDecoded = pcall(function()
+                            return HttpService:JSONDecode(val)
+                        end)
+                        if tOk and type(tDecoded) == 'table' then
+                            local newTheme = {}
+                            for tk, tv in pairs(tDecoded) do
+                                newTheme[tk] = Color3.fromRGB(tv[1] or 0, tv[2] or 0, tv[3] or 0)
+                            end
+                            Library:ChangeTheme(newTheme)
+                        end
+                    elseif ConfigUpdates[key] then
+                        if type(val) == 'table' and #val >= 3 then
+                            local maxVal = math.max(val[1], val[2], val[3])
+                            if maxVal <= 1 then
+                                ConfigUpdates[key]:Set(Color3.new(val[1], val[2], val[3]))
+                            else
+                                ConfigUpdates[key]:Set(Color3.fromRGB(val[1], val[2], val[3]))
+                            end
+                        else
+                            ConfigUpdates[key]:Set(val)
+                        end
+                    end
+                end
+                Library:CreateNotification('Config Loaded', 'Berhasil memuat "' .. name .. '.json".', 4)
+            end
+        end,
+        'No',
+        nil,
+    })
+end
+
+function Library:DeleteConfig(name)
+    if not name or name == '' then
+        return
+    end
+    local folder = ConfigFolderPath or 'VisualUILibraryConfigs'
+    local path = folder .. '/' .. name .. '.json'
+    if not SafeReadFile(path) then
+        return
+    end
+
+    Library:CreatePrompt('TwoButton', 'Delete Config', 'Hapus config "' .. name .. '"?', {
+        'Yes',
+        function()
+            SafeDelFile(path)
+            Library:CreateNotification('Deleted Config', 'Berhasil menghapus "' .. name .. '.json".', 4)
+        end,
+        'No',
+        nil,
+    })
+end
+
+function Library:GetConfigs()
+    local folder = ConfigFolderPath or 'VisualUILibraryConfigs'
+    local rawList = SafeListFiles(folder)
+    local names = {}
+    for _, fullPath in ipairs(rawList) do
+        local clean = tostring(fullPath):match('([^/\\]+)%.json$') or tostring(fullPath):gsub('%.json$', '')
+        if clean ~= '' then
+            table.insert(names, clean)
+        end
+    end
+    return names
+end
+
+local function CreateMobileToggleButton(parent, theme)
+    local existing = parent:FindFirstChild(ToggleGuiName)
+    if existing then
+        existing:Destroy()
+    end
+
+    local toggleGui = Utility:Create('ScreenGui', {
+        Name = ToggleGuiName,
+        Parent = parent,
+        ResetOnSpawn = false,
+        ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+    })
+
+    local btn = Utility:Create('TextButton', {
+        Name = 'MobileToggleButton',
+        Parent = toggleGui,
+        BackgroundColor3 = theme.SidebarColor,
+        TextColor3 = theme.PrimaryTextColor,
+        Text = 'UI',
+        Font = Enum.Font.GothamBold,
+        TextSize = 15,
+        Size = UDim2.new(0, 46, 0, 46),
+        Position = UDim2.new(0, 14, 0.5, -23),
+        BorderSizePixel = 0,
+        AutoButtonColor = true,
+    }, {
+        Utility:Create('UICorner', {
+            CornerRadius = UDim.new(1, 0),
+        }),
+        Utility:Create('UIStroke', {
+            Color = theme.UIStrokeColor,
+            Thickness = 1.5,
+        }),
+    })
+
+    Utility:EnableDragging(btn)
+
+    local moved = false
+    local pressStart = Vector2.zero
+
+    TrackConnection(btn.InputBegan:Connect(function(input)
+        if IsPointerDownType(input.UserInputType) then
+            moved = false
+            pressStart = Vector2.new(input.Position.X, input.Position.Y)
+        end
+    end))
+
+    TrackConnection(btn.InputChanged:Connect(function(input)
+        if IsPointerMoveType(input.UserInputType) then
+            local dist = (Vector2.new(input.Position.X, input.Position.Y) - pressStart).Magnitude
+            if dist > 8 then
+                moved = true
+            end
+        end
+    end))
+
+    btn.MouseButton1Click:Connect(function()
+        if not moved then
+            Utility:ToggleUI()
+        end
+    end)
+end
+
+function Library:CreateWindow(hubName, gameName, introText, introIcon, improvePerformance, configFolder, themeInput)
+    Utility:DestroyUI()
+    table.clear(Config)
+    table.clear(ConfigUpdates)
+
+    hubName = hubName or 'UI Name'
+    gameName = gameName or 'Game Name'
+    ConfigFolderPath = configFolder or 'VisualUILibraryConfigs'
+    ActiveTheme = ResolveTheme(themeInput)
+    SaveCurrentTheme(ActiveTheme)
+
+    local parent = GetUiParent()
+    local viewport = Camera and Camera.ViewportSize or Vector2.new(1280, 720)
+    local isSmallScreen = viewport.X < 660 or viewport.Y < 430
+
+    local winWidth = isSmallScreen and math.clamp(viewport.X - 24, 320, 560) or 600
+    local winHeight = isSmallScreen and math.clamp(viewport.Y - 24, 240, 340) or 375
+    local sidebarWidth = isSmallScreen and math.clamp(math.floor(winWidth * 0.30), 105, 160) or 170
+    local contentWidth = winWidth - sidebarWidth - 1
+    local contentHeight = winHeight - 10
+
+    local container = Utility:Create('ScreenGui', {
+        Name = UIName,
+        Parent = parent,
+        ResetOnSpawn = false,
+        ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+    })
+
+    local main = Utility:Create('Frame', {
+        Name = 'Main',
+        Parent = container,
+        BackgroundColor3 = ActiveTheme.BackgroundColor,
+        BorderSizePixel = 0,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.5, 0, 0.5, 0),
+        Size = UDim2.new(0, 0, 0, 0),
+        ClipsDescendants = true,
+    }, {
+        Utility:Create('UICorner', {
+            CornerRadius = UDim.new(0, 6),
+        }),
+        Utility:Create('UIStroke', {
+            Color = ActiveTheme.UIStrokeColor,
+            Thickness = 1,
+        }),
+    })
+
+    if introText or introIcon then
+        local introLabel = Utility:Create('TextLabel', {
+            Name = 'IntroText',
+            Parent = main,
+            BackgroundTransparency = 1,
+            TextTransparency = 1,
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(0.5, 0, 0.5, introIcon and -38 or 0),
+            Size = UDim2.new(0.8, 0, 0, 24),
+            Font = Enum.Font.GothamBold,
+            Text = tostring(introText or ''),
+            TextColor3 = ActiveTheme.PrimaryTextColor,
+            TextSize = 18,
+            ZIndex = 20,
+        })
+
+        local introImg = introIcon and Utility:Create('ImageLabel', {
+            Name = 'IntroImage',
+            Parent = main,
+            BackgroundTransparency = 1,
+            ImageTransparency = 1,
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(0.5, 0, 0.5, introText and 18 or 0),
+            Size = UDim2.new(0, 84, 0, 84),
+            Image = introIcon,
+            ScaleType = Enum.ScaleType.Fit,
+            ZIndex = 20,
+        }) or nil
+
+        Utility:Tween(main, { Size = UDim2.new(0, winWidth, 0, winHeight) }, 0.3)
+        task.wait(0.32)
+        Utility:Tween(introLabel, { TextTransparency = 0 }, 0.2)
+        if introImg then
+            Utility:Tween(introImg, { ImageTransparency = 0 }, 0.2)
+        end
+        task.wait(1.3)
+        Utility:Tween(introLabel, { TextTransparency = 1 }, 0.2)
+        if introImg then
+            Utility:Tween(introImg, { ImageTransparency = 1 }, 0.2)
+        end
+        task.wait(0.22)
+        introLabel:Destroy()
+        if introImg then
+            introImg:Destroy()
+        end
+    else
+        Utility:Tween(main, { Size = UDim2.new(0, winWidth, 0, winHeight) }, 0.25)
+        task.wait(0.25)
+    end
+
+    local promptHolder = Utility:Create('Frame', {
+        Name = 'PromptHolder',
+        Parent = main,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.5, 0, 0.5, 0),
+        Size = UDim2.new(1, 0, 1, 0),
+        BorderSizePixel = 0,
+        ZIndex = 100,
+        Visible = false,
+        BackgroundTransparency = 1,
+        BackgroundColor3 = ActiveTheme.BackgroundColor,
+    }, {
+        Utility:Create('UICorner', {
+            CornerRadius = UDim.new(0, 6),
+        }),
+    })
+
+    local sidebar = Utility:Create('Frame', {
+        Name = 'Sidebar',
+        Parent = main,
+        BackgroundColor3 = ActiveTheme.SidebarColor,
+        BorderSizePixel = 0,
+        Size = UDim2.new(0, sidebarWidth, 1, 0),
+    }, {
+        Utility:Create('UICorner', {
+            CornerRadius = UDim.new(0, 6),
+        }),
+        Utility:Create('Frame', {
+            Name = 'SidebarDivider',
+            BackgroundColor3 = ActiveTheme.UIStrokeColor,
+            BorderSizePixel = 0,
+            Position = UDim2.new(1, 0, 0, 0),
+            Size = UDim2.new(0, 1, 1, 0),
+        }),
+        Utility:Create('Frame', {
+            Name = 'HeaderDivider',
+            BackgroundColor3 = ActiveTheme.UIStrokeColor,
+            BorderSizePixel = 0,
+            Position = UDim2.new(0, 0, 0, 48),
+            Size = UDim2.new(1, 0, 0, 1),
+        }),
+    })
+
+    Utility:EnableDragging(main, sidebar)
+
+    local hubTitle = Utility:Create('TextButton', {
+        Name = 'HubNameText',
+        Parent = sidebar,
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 8, 0, 5),
+        Size = UDim2.new(1, -16, 0, 20),
+        Font = Enum.Font.GothamBold,
+        Text = hubName,
+        TextColor3 = ActiveTheme.PrimaryTextColor,
+        TextSize = isSmallScreen and 14 or 17,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+        AutoButtonColor = false,
+    })
+
+    local gameSubtitle = Utility:Create('TextButton', {
+        Name = 'GameNameText',
+        Parent = sidebar,
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 8, 0, 25),
+        Size = UDim2.new(1, -16, 0, 18),
+        Font = Enum.Font.Gotham,
+        Text = gameName,
+        TextColor3 = ActiveTheme.SecondaryTextColor,
+        TextSize = isSmallScreen and 12 or 14,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+        AutoButtonColor = false,
+    })
+
+    hubTitle.MouseButton1Click:Connect(function()
+        Library:CreatePrompt('Text', 'Hub Name', hubName, 'Close')
+    end)
+
+    gameSubtitle.MouseButton1Click:Connect(function()
+        Library:CreatePrompt('Text', 'Game Name', gameName, 'Close')
+    end)
+
+    local tabButtonHolder = Utility:Create('ScrollingFrame', {
+        Name = 'TabButtonHolder',
+        Parent = sidebar,
+        Active = true,
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Position = UDim2.new(0, 0, 0, 52),
+        Size = UDim2.new(1, 0, 1, -56),
+        ScrollBarThickness = 2,
+        ScrollBarImageColor3 = ActiveTheme.ScrollBarColor,
+        CanvasSize = UDim2.new(0, 0, 0, 0),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    }, {
+        Utility:Create('UIListLayout', {
+            HorizontalAlignment = Enum.HorizontalAlignment.Center,
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            Padding = UDim.new(0, 4),
+        }),
+        Utility:Create('UIPadding', {
+            PaddingTop = UDim.new(0, 4),
+            PaddingBottom = UDim.new(0, 4),
+        }),
+    })
+
+    local tabContainer = Utility:Create('Frame', {
+        Name = 'TabContainer',
+        Parent = main,
+        BackgroundColor3 = ActiveTheme.BackgroundColor,
+        BorderSizePixel = 0,
+        Position = UDim2.new(0, sidebarWidth + 1, 0, 6),
+        Size = UDim2.new(0, contentWidth - 4, 0, contentHeight),
+        ClipsDescendants = true,
+    })
+
+    if IsMobile or isSmallScreen then
+        CreateMobileToggleButton(parent, ActiveTheme)
+    end
+
+    function Library:ChangeTheme(newTheme)
+        local resolved = ResolveTheme(newTheme)
+        if type(newTheme) == 'table' then
+            resolved = newTheme
+        end
+        ActiveTheme = resolved
+        SaveCurrentTheme(ActiveTheme)
+
+        main.BackgroundColor3 = ActiveTheme.BackgroundColor
+        promptHolder.BackgroundColor3 = ActiveTheme.BackgroundColor
+        sidebar.BackgroundColor3 = ActiveTheme.SidebarColor
+        tabContainer.BackgroundColor3 = ActiveTheme.BackgroundColor
+        hubTitle.TextColor3 = ActiveTheme.PrimaryTextColor
+        gameSubtitle.TextColor3 = ActiveTheme.SecondaryTextColor
+    end
+
+    function Library:ChangeColor(colorKey, newColor)
+        if typeof(newColor) == 'Color3' then
+            ActiveTheme[colorKey] = newColor
+            SaveCurrentTheme(ActiveTheme)
+        end
+    end
+
+    function Library:ReturnTheme()
+        return ActiveTheme
+    end
+
+    function Library:GetThemes()
+        local list = {}
+        for k in pairs(Themes) do
+            table.insert(list, k)
+        end
+        return list
+    end
+
+    local Tabs = {}
+    local firstTabSelected = false
+
+    function Tabs:CreateTab(tabName, defaultVisibility, icon, rectOffset, rectSize)
+        tabName = tabName or 'Tab'
+
+        local tabPage = Utility:Create('ScrollingFrame', {
+            Name = tabName,
+            Parent = tabContainer,
+            Active = true,
+            AutomaticCanvasSize = Enum.AutomaticSize.Y,
+            CanvasSize = UDim2.new(0, 0, 0, 0),
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 1, 0),
+            BorderSizePixel = 0,
+            ScrollBarImageColor3 = ActiveTheme.ScrollBarColor,
+            ScrollBarThickness = 3,
+            Visible = false,
+        }, {
+            Utility:Create('UIListLayout', {
+                HorizontalAlignment = Enum.HorizontalAlignment.Center,
+                SortOrder = Enum.SortOrder.LayoutOrder,
+                Padding = UDim.new(0, 8),
+            }),
+            Utility:Create('UIPadding', {
+                PaddingTop = UDim.new(0, 4),
+                PaddingBottom = UDim.new(0, 10),
+                PaddingLeft = UDim.new(0, 6),
+                PaddingRight = UDim.new(0, 6),
+            }),
+        })
+
+        local tabBtnFrame = Utility:Create('Frame', {
+            Name = tabName .. 'ButtonFrame',
+            Parent = tabButtonHolder,
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, -8, 0, 32),
+        })
+
+        local hasIcon = icon ~= nil and icon ~= ''
+        local tabImg = hasIcon and Utility:Create('ImageLabel', {
+            Parent = tabBtnFrame,
+            BackgroundTransparency = 1,
+            Position = UDim2.new(0, 6, 0.5, -9),
+            Size = UDim2.new(0, 18, 0, 18),
+            Image = icon,
+            ImageRectOffset = rectOffset or Vector2.zero,
+            ImageRectSize = rectSize or Vector2.zero,
+            ImageColor3 = ActiveTheme.SecondaryTextColor,
+        }) or nil
+
+        local tabLabel = Utility:Create('TextLabel', {
+            Parent = tabBtnFrame,
+            BackgroundTransparency = 1,
+            Position = UDim2.new(0, hasIcon and 28 or 8, 0, 0),
+            Size = UDim2.new(1, hasIcon and -32 or -12, 1, 0),
+            Font = Enum.Font.Gotham,
+            Text = tabName,
+            TextColor3 = ActiveTheme.SecondaryTextColor,
+            TextSize = isSmallScreen and 13 or 15,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+        })
+
+        local tabBtn = Utility:Create('TextButton', {
+            Parent = tabBtnFrame,
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 1, 0),
+            Text = '',
+            ZIndex = 3,
+        })
+
+        local function selectThisTab()
+            for _, child in ipairs(tabContainer:GetChildren()) do
+                if child:IsA('ScrollingFrame') then
+                    child.Visible = (child == tabPage)
+                end
+            end
+            for _, frame in ipairs(tabButtonHolder:GetChildren()) do
+                if frame:IsA('Frame') then
+                    local lbl = frame:FindFirstChildOfClass('TextLabel')
+                    local img = frame:FindFirstChildOfClass('ImageLabel')
+                    local active = (frame == tabBtnFrame)
+                    if lbl then
+                        lbl.TextColor3 = active and ActiveTheme.PrimaryTextColor or ActiveTheme.SecondaryTextColor
+                    end
+                    if img then
+                        img.ImageColor3 = active and ActiveTheme.PrimaryTextColor or ActiveTheme.SecondaryTextColor
+                    end
+                end
+            end
+        end
+
+        tabBtn.MouseButton1Click:Connect(selectThisTab)
+
+        if defaultVisibility or not firstTabSelected then
+            firstTabSelected = true
+            selectThisTab()
+        end
+
+        local Sections = {}
+
+        function Sections:CreateSection(sectionName)
+            sectionName = sectionName or 'Section'
+
+            local sectionFrame = Utility:Create('Frame', {
+                Name = sectionName .. 'Section',
+                Parent = tabPage,
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                Size = UDim2.new(1, 0, 0, 28),
+                AutomaticSize = Enum.AutomaticSize.Y,
+            }, {
+                Utility:Create('TextLabel', {
+                    Name = 'SectionTitle',
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, 0, 0, 22),
+                    Font = Enum.Font.GothamBold,
+                    Text = sectionName,
+                    TextColor3 = ActiveTheme.SecondaryTextColor,
+                    TextSize = 13,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                }),
+                Utility:Create('UIListLayout', {
+                    HorizontalAlignment = Enum.HorizontalAlignment.Center,
+                    SortOrder = Enum.SortOrder.LayoutOrder,
+                    Padding = UDim.new(0, 6),
+                }),
+            })
+
+            local Elements = {}
+
+            function Elements:CreateLabel(labelText)
+                labelText = labelText or 'Label'
+                local holder = Utility:Create('Frame', {
+                    Parent = sectionFrame,
+                    BackgroundColor3 = ActiveTheme.OtherElementColor,
+                    Size = UDim2.new(1, 0, 0, 32),
+                }, {
+                    Utility:Create('UICorner', { CornerRadius = UDim.new(0, 5) }),
+                    Utility:Create('UIStroke', { Color = ActiveTheme.UIStrokeColor, Thickness = 1 }),
+                })
+                local lbl = Utility:Create('TextLabel', {
+                    Parent = holder,
+                    BackgroundTransparency = 1,
+                    Position = UDim2.new(0, 8, 0, 0),
+                    Size = UDim2.new(1, -16, 1, 0),
+                    Font = Enum.Font.Gotham,
+                    Text = labelText,
+                    TextColor3 = ActiveTheme.PrimaryTextColor,
+                    TextSize = 14,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    TextTruncate = Enum.TextTruncate.AtEnd,
+                })
+                return {
+                    UpdateLabel = function(_, newText)
+                        lbl.Text = tostring(newText or '')
+                    end,
+                }
+            end
+
+            function Elements:CreateParagraph(titleText, bodyText)
+                titleText = titleText or 'Title'
+                bodyText = bodyText or 'Text'
+                local bodySize = TextService:GetTextSize(bodyText, 13, Enum.Font.Gotham, Vector2.new(math.max(150, contentWidth - 36), math.huge))
+                local holder = Utility:Create('Frame', {
+                    Parent = sectionFrame,
+                    BackgroundColor3 = ActiveTheme.PrimaryElementColor,
+                    Size = UDim2.new(1, 0, 0, bodySize.Y + 34),
+                }, {
+                    Utility:Create('UICorner', { CornerRadius = UDim.new(0, 5) }),
+                    Utility:Create('UIStroke', { Color = ActiveTheme.UIStrokeColor, Thickness = 1 }),
+                })
+                local tLbl = Utility:Create('TextLabel', {
+                    Parent = holder,
+                    BackgroundTransparency = 1,
+                    Position = UDim2.new(0, 8, 0, 4),
+                    Size = UDim2.new(1, -16, 0, 20),
+                    Font = Enum.Font.GothamBold,
+                    Text = titleText,
+                    TextColor3 = ActiveTheme.PrimaryTextColor,
+                    TextSize = 15,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                })
+                local bLbl = Utility:Create('TextLabel', {
+                    Parent = holder,
+                    BackgroundTransparency = 1,
+                    Position = UDim2.new(0, 8, 0, 24),
+                    Size = UDim2.new(1, -16, 0, bodySize.Y + 4),
+                    Font = Enum.Font.Gotham,
+                    Text = bodyText,
+                    TextColor3 = ActiveTheme.SecondaryTextColor,
+                    TextWrapped = true,
+                    TextSize = 13,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    TextYAlignment = Enum.TextYAlignment.Top,
+                })
+                return {
+                    UpdateParagraph = function(_, newTitle, newBody)
+                        tLbl.Text = tostring(newTitle or '')
+                        bLbl.Text = tostring(newBody or '')
+                        local updated = TextService:GetTextSize(bLbl.Text, 13, Enum.Font.Gotham, Vector2.new(math.max(150, holder.AbsoluteSize.X - 16), math.huge))
+                        bLbl.Size = UDim2.new(1, -16, 0, updated.Y + 4)
+                        holder.Size = UDim2.new(1, 0, 0, updated.Y + 34)
+                    end,
+                }
+            end
+
+            function Elements:CreateButton(name, callback)
+                name = name or 'Button'
+                callback = callback or function() end
+                local holder = Utility:Create('Frame', {
+                    Parent = sectionFrame,
+                    BackgroundColor3 = ActiveTheme.PrimaryElementColor,
+                    Size = UDim2.new(1, 0, 0, 34),
+                }, {
+                    Utility:Create('UICorner', { CornerRadius = UDim.new(0, 5) }),
+                    Utility:Create('UIStroke', { Color = ActiveTheme.UIStrokeColor, Thickness = 1 }),
+                })
+                local btn = Utility:Create('TextButton', {
+                    Parent = holder,
+                    BackgroundTransparency = 1,
+                    Position = UDim2.new(0, 8, 0, 0),
+                    Size = UDim2.new(1, -16, 1, 0),
+                    Font = Enum.Font.Gotham,
+                    Text = name,
+                    TextColor3 = ActiveTheme.PrimaryTextColor,
+                    TextSize = 14,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                })
+                btn.MouseButton1Click:Connect(function()
+                    Utility:Tween(holder, { BackgroundColor3 = Utility:Darken(ActiveTheme.PrimaryElementColor) }, 0.12)
+                    task.spawn(callback)
+                    task.wait(0.14)
+                    if holder and holder.Parent then
+                        Utility:Tween(holder, { BackgroundColor3 = ActiveTheme.PrimaryElementColor }, 0.15)
+                    end
+                end)
+            end
+
+            function Elements:CreateSlider(name, minVal, maxVal, defaultVal, sliderColor, callback)
+                name = name or 'Slider'
+                minVal = tonumber(minVal) or 0
+                maxVal = tonumber(maxVal) or 100
+                if maxVal <= minVal then
+                    maxVal = minVal + 1
+                end
+                sliderColor = sliderColor or Color3.fromRGB(0, 125, 255)
+                callback = callback or function() end
+
+                local currentVal = math.clamp(tonumber(defaultVal) or minVal, minVal, maxVal)
+                Config[name] = currentVal
+
+                local holder = Utility:Create('Frame', {
+                    Parent = sectionFrame,
+                    BackgroundColor3 = ActiveTheme.PrimaryElementColor,
+                    Size = UDim2.new(1, 0, 0, 50),
+                }, {
+                    Utility:Create('UICorner', { CornerRadius = UDim.new(0, 5) }),
+                    Utility:Create('UIStroke', { Color = ActiveTheme.UIStrokeColor, Thickness = 1 }),
+                })
+
+                Utility:Create('TextLabel', {
+                    Parent = holder,
+                    BackgroundTransparency = 1,
+                    Position = UDim2.new(0, 8, 0, 4),
+                    Size = UDim2.new(0.7, -8, 0, 20),
+                    Font = Enum.Font.Gotham,
+                    Text = name,
+                    TextColor3 = ActiveTheme.PrimaryTextColor,
+                    TextSize = 14,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                })
+
+                local numLbl = Utility:Create('TextLabel', {
+                    Parent = holder,
+                    BackgroundTransparency = 1,
+                    Position = UDim2.new(0.7, 0, 0, 4),
+                    Size = UDim2.new(0.3, -8, 0, 20),
+                    Font = Enum.Font.Gotham,
+                    Text = tostring(currentVal),
+                    TextColor3 = ActiveTheme.SecondaryTextColor,
+                    TextSize = 13,
+                    TextXAlignment = Enum.TextXAlignment.Right,
+                })
+
+                local track = Utility:Create('TextButton', {
+                    Parent = holder,
+                    BackgroundColor3 = ActiveTheme.SecondaryElementColor,
+                    Position = UDim2.new(0, 8, 0, 30),
+                    Size = UDim2.new(1, -16, 0, 12),
+                    Text = '',
+                    BorderSizePixel = 0,
+                    AutoButtonColor = false,
+                }, {
+                    Utility:Create('UICorner', { CornerRadius = UDim.new(1, 0) }),
+                    Utility:Create('UIStroke', { Color = ActiveTheme.UIStrokeColor, Thickness = 1 }),
+                })
+
+                local fill = Utility:Create('Frame', {
+                    Parent = track,
+                    BackgroundColor3 = sliderColor,
+                    Size = UDim2.new(0, 0, 1, 0),
+                    BorderSizePixel = 0,
+                }, {
+                    Utility:Create('UICorner', { CornerRadius = UDim.new(1, 0) }),
+                })
+
+                local function applyValue(val, fireCallback)
+                    local clamped = math.clamp(math.floor(tonumber(val) or minVal), minVal, maxVal)
+                    currentVal = clamped
+                    Config[name] = clamped
+                    numLbl.Text = tostring(clamped)
+                    local ratio = (clamped - minVal) / (maxVal - minVal)
+                    fill.Size = UDim2.new(math.clamp(ratio, 0, 1), 0, 1, 0)
+                    if fireCallback then
+                        task.spawn(callback, clamped)
+                    end
+                end
+
+                local function setFromScreenX(screenX)
+                    local width = math.max(1, track.AbsoluteSize.X)
+                    local ratio = math.clamp((screenX - track.AbsolutePosition.X) / width, 0, 1)
+                    local computed = minVal + (ratio * (maxVal - minVal))
+                    applyValue(computed, true)
+                end
+
+                applyValue(currentVal, defaultVal ~= nil)
+
+                local sliding = false
+                local activeInput = nil
+
+                TrackConnection(track.InputBegan:Connect(function(input)
+                    if IsPointerDownType(input.UserInputType) then
+                        sliding = true
+                        activeInput = input
+                        setFromScreenX(input.Position.X)
+                    end
+                end))
+
+                TrackConnection(UserInputService.InputChanged:Connect(function(input)
+                    if sliding and IsPointerMoveType(input.UserInputType) and (input == activeInput or input.UserInputType == Enum.UserInputType.Touch) then
+                        setFromScreenX(input.Position.X)
+                    end
+                end))
+
+                TrackConnection(UserInputService.InputEnded:Connect(function(input)
+                    if input == activeInput or (sliding and IsPointerDownType(input.UserInputType)) then
+                        sliding = false
+                        activeInput = nil
+                    end
+                end))
+
+                local api = {
+                    Set = function(_, value)
+                        applyValue(value, true)
+                    end,
+                }
+                ConfigUpdates[name] = api
+                return api
+            end
+
+            function Elements:CreateTextbox(name, placeholder, callback)
+                name = name or 'Textbox'
+                placeholder = placeholder or 'Input'
+                callback = callback or function() end
+
+                local holder = Utility:Create('Frame', {
+                    Parent = sectionFrame,
+                    BackgroundColor3 = ActiveTheme.PrimaryElementColor,
+                    Size = UDim2.new(1, 0, 0, 38),
+                }, {
+                    Utility:Create('UICorner', { CornerRadius = UDim.new(0, 5) }),
+                    Utility:Create('UIStroke', { Color = ActiveTheme.UIStrokeColor, Thickness = 1 }),
+                })
+
+                Utility:Create('TextLabel', {
+                    Parent = holder,
+                    BackgroundTransparency = 1,
+                    Position = UDim2.new(0, 8, 0, 0),
+                    Size = UDim2.new(0.55, -12, 1, 0),
+                    Font = Enum.Font.Gotham,
+                    Text = name,
+                    TextColor3 = ActiveTheme.PrimaryTextColor,
+                    TextSize = 14,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    TextTruncate = Enum.TextTruncate.AtEnd,
+                })
+
+                local box = Utility:Create('TextBox', {
+                    Parent = holder,
+                    BackgroundColor3 = ActiveTheme.SecondaryElementColor,
+                    Position = UDim2.new(0.55, 0, 0.5, -13),
+                    Size = UDim2.new(0.45, -8, 0, 26),
+                    Font = Enum.Font.Gotham,
+                    PlaceholderText = placeholder,
+                    PlaceholderColor3 = ActiveTheme.SecondaryTextColor,
+                    Text = '',
+                    TextColor3 = ActiveTheme.PrimaryTextColor,
+                    TextSize = 13,
+                    ClearTextOnFocus = false,
+                }, {
+                    Utility:Create('UICorner', { CornerRadius = UDim.new(0, 5) }),
+                    Utility:Create('UIStroke', { Color = ActiveTheme.UIStrokeColor, Thickness = 1 }),
+                })
+
+                box.FocusLost:Connect(function()
+                    task.spawn(callback, box.Text)
+                end)
+            end
+
+            function Elements:CreateKeybind(name, defaultKey, callback)
+                name = name or 'Keybind'
+                defaultKey = tostring(defaultKey or 'E')
+                callback = callback or function() end
+
+                local currentKey = defaultKey
+                local listening = false
+                Config[name] = currentKey
+
+                local holder = Utility:Create('Frame', {
+                    Parent = sectionFrame,
+                    BackgroundColor3 = ActiveTheme.PrimaryElementColor,
+                    Size = UDim2.new(1, 0, 0, 38),
+                }, {
+                    Utility:Create('UICorner', { CornerRadius = UDim.new(0, 5) }),
+                    Utility:Create('UIStroke', { Color = ActiveTheme.UIStrokeColor, Thickness = 1 }),
+                })
+
+                Utility:Create('TextLabel', {
+                    Parent = holder,
+                    BackgroundTransparency = 1,
+                    Position = UDim2.new(0, 8, 0, 0),
+                    Size = UDim2.new(0.65, -8, 1, 0),
+                    Font = Enum.Font.Gotham,
+                    Text = name,
+                    TextColor3 = ActiveTheme.PrimaryTextColor,
+                    TextSize = 14,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                })
+
+                local keyBtn = Utility:Create('TextButton', {
+                    Parent = holder,
+                    BackgroundColor3 = ActiveTheme.SecondaryElementColor,
+                    AnchorPoint = Vector2.new(1, 0.5),
+                    Position = UDim2.new(1, -8, 0.5, 0),
+                    Size = UDim2.new(0, 74, 0, 26),
+                    Font = Enum.Font.Gotham,
+                    Text = currentKey,
+                    TextColor3 = ActiveTheme.PrimaryTextColor,
+                    TextSize = 12,
+                    TextTruncate = Enum.TextTruncate.AtEnd,
+                }, {
+                    Utility:Create('UICorner', { CornerRadius = UDim.new(0, 5) }),
+                    Utility:Create('UIStroke', { Color = ActiveTheme.UIStrokeColor, Thickness = 1 }),
+                })
+
+                keyBtn.MouseButton1Click:Connect(function()
+                    listening = true
+                    keyBtn.Text = '...'
+                end)
+
+                TrackConnection(UserInputService.InputBegan:Connect(function(input, gameProcessed)
+                    if listening then
+                        if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode.Name ~= 'Unknown' then
+                            currentKey = input.KeyCode.Name
+                            Config[name] = currentKey
+                            keyBtn.Text = currentKey
+                            listening = false
+                        end
+                        return
+                    end
+                    if not gameProcessed and input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode.Name == currentKey then
+                        task.spawn(callback)
+                    end
+                end))
+
+                local api = {
+                    Set = function(_, val)
+                        currentKey = tostring(val or '')
+                        Config[name] = currentKey
+                        keyBtn.Text = currentKey
+                    end,
+                }
+                ConfigUpdates[name] = api
+                return api
+            end
+
+            function Elements:CreateToggle(name, defaultVal, toggleColor, debounceAmount, callback)
+                name = name or 'Toggle'
+                defaultVal = defaultVal == true
+                toggleColor = toggleColor or Color3.fromRGB(0, 255, 100)
+                debounceAmount = tonumber(debounceAmount) or 0.15
+                callback = callback or function() end
+
+                local toggled = defaultVal
+                local busy = false
+                Config[name] = toggled
+
+                local holder = Utility:Create('Frame', {
+                    Parent = sectionFrame,
+                    BackgroundColor3 = ActiveTheme.PrimaryElementColor,
+                    Size = UDim2.new(1, 0, 0, 38),
+                }, {
+                    Utility:Create('UICorner', { CornerRadius = UDim.new(0, 5) }),
+                    Utility:Create('UIStroke', { Color = ActiveTheme.UIStrokeColor, Thickness = 1 }),
+                })
+
+                Utility:Create('TextLabel', {
+                    Parent = holder,
+                    BackgroundTransparency = 1,
+                    Position = UDim2.new(0, 8, 0, 0),
+                    Size = UDim2.new(1, -66, 1, 0),
+                    Font = Enum.Font.Gotham,
+                    Text = name,
+                    TextColor3 = ActiveTheme.PrimaryTextColor,
+                    TextSize = 14,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    TextTruncate = Enum.TextTruncate.AtEnd,
+                })
+
+                local pill = Utility:Create('Frame', {
+                    Parent = holder,
+                    BackgroundColor3 = toggled and toggleColor or ActiveTheme.SecondaryElementColor,
+                    AnchorPoint = Vector2.new(1, 0.5),
+                    Position = UDim2.new(1, -8, 0.5, 0),
+                    Size = UDim2.new(0, 46, 0, 24),
+                }, {
+                    Utility:Create('UICorner', { CornerRadius = UDim.new(1, 0) }),
+                    Utility:Create('UIStroke', { Color = ActiveTheme.UIStrokeColor, Thickness = 1 }),
+                })
+
+                local knob = Utility:Create('Frame', {
+                    Parent = pill,
+                    BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+                    Position = toggled and UDim2.new(1, -20, 0.5, -8) or UDim2.new(0, 4, 0.5, -8),
+                    Size = UDim2.new(0, 16, 0, 16),
+                    BorderSizePixel = 0,
+                }, {
+                    Utility:Create('UICorner', { CornerRadius = UDim.new(1, 0) }),
+                })
+
+                local btn = Utility:Create('TextButton', {
+                    Parent = holder,
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, 0, 1, 0),
+                    Text = '',
+                    ZIndex = 2,
+                })
+
+                local function setState(newState, fire)
+                    toggled = (newState == true)
+                    Config[name] = toggled
+                    Utility:Tween(pill, { BackgroundColor3 = toggled and toggleColor or ActiveTheme.SecondaryElementColor }, 0.18)
+                    Utility:Tween(knob, { Position = toggled and UDim2.new(1, -20, 0.5, -8) or UDim2.new(0, 4, 0.5, -8) }, 0.18)
+                    if fire then
+                        task.spawn(callback, toggled)
+                    end
+                end
+
+                setState(toggled, defaultVal)
+
+                btn.MouseButton1Click:Connect(function()
+                    if busy then
+                        return
+                    end
+                    busy = true
+                    setState(not toggled, true)
+                    task.wait(debounceAmount)
+                    busy = false
+                end)
+
+                local api = {
+                    Set = function(_, val)
+                        setState(val, true)
+                    end,
+                }
+                ConfigUpdates[name] = api
+                return api
+            end
+
+            function Elements:CreateDropdown(name, listItems, defaultItem, debounceAmount, callback)
+                name = name or 'Dropdown'
+                listItems = type(listItems) == 'table' and listItems or {}
+                debounceAmount = tonumber(debounceAmount) or 0.15
+                callback = callback or function() end
+
+                local selected = defaultItem or 'None'
+                local opened = false
+                Config[name] = selected
+
+                local wrapper = Utility:Create('Frame', {
+                    Parent = sectionFrame,
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, 0, 0, 38),
+                })
+
+                local header = Utility:Create('Frame', {
+                    Parent = wrapper,
+                    BackgroundColor3 = ActiveTheme.PrimaryElementColor,
+                    Size = UDim2.new(1, 0, 0, 38),
+                }, {
+                    Utility:Create('UICorner', { CornerRadius = UDim.new(0, 5) }),
+                    Utility:Create('UIStroke', { Color = ActiveTheme.UIStrokeColor, Thickness = 1 }),
+                })
+
+                Utility:Create('TextLabel', {
+                    Parent = header,
+                    BackgroundTransparency = 1,
+                    Position = UDim2.new(0, 8, 0, 0),
+                    Size = UDim2.new(0.45, -8, 1, 0),
+                    Font = Enum.Font.Gotham,
+                    Text = name,
+                    TextColor3 = ActiveTheme.PrimaryTextColor,
+                    TextSize = 14,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                })
+
+                local selectedLbl = Utility:Create('TextLabel', {
+                    Parent = header,
+                    BackgroundTransparency = 1,
+                    Position = UDim2.new(0.45, 0, 0, 0),
+                    Size = UDim2.new(0.55, -28, 1, 0),
+                    Font = Enum.Font.Gotham,
+                    Text = tostring(selected),
+                    TextColor3 = ActiveTheme.SecondaryTextColor,
+                    TextSize = 13,
+                    TextXAlignment = Enum.TextXAlignment.Right,
+                    TextTruncate = Enum.TextTruncate.AtEnd,
+                })
+
+                local arrowLbl = Utility:Create('TextLabel', {
+                    Parent = header,
+                    BackgroundTransparency = 1,
+                    AnchorPoint = Vector2.new(1, 0.5),
+                    Position = UDim2.new(1, -6, 0.5, 0),
+                    Size = UDim2.new(0, 18, 0, 18),
+                    Font = Enum.Font.GothamBold,
+                    Text = 'v',
+                    TextColor3 = ActiveTheme.SecondaryTextColor,
+                    TextSize = 13,
+                })
+
+                local dropList = Utility:Create('ScrollingFrame', {
+                    Parent = wrapper,
+                    BackgroundColor3 = ActiveTheme.PrimaryElementColor,
+                    Position = UDim2.new(0, 0, 0, 42),
+                    Size = UDim2.new(1, 0, 0, 0),
+                    Visible = false,
+                    ScrollBarThickness = 2,
+                    ScrollBarImageColor3 = ActiveTheme.ScrollBarColor,
+                    CanvasSize = UDim2.new(0, 0, 0, 0),
+                    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+                    ZIndex = 10,
+                }, {
+                    Utility:Create('UICorner', { CornerRadius = UDim.new(0, 5) }),
+                    Utility:Create('UIStroke', { Color = ActiveTheme.UIStrokeColor, Thickness = 1 }),
+                    Utility:Create('UIListLayout', {
+                        SortOrder = Enum.SortOrder.LayoutOrder,
+                        Padding = UDim.new(0, 2),
+                    }),
+                })
+
+                local toggleBtn = Utility:Create('TextButton', {
+                    Parent = header,
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, 0, 1, 0),
+                    Text = '',
+                    ZIndex = 5,
+                })
+
+                local function setDropdownOpen(state)
+                    opened = state
+                    local visibleCount = math.min(#listItems, 5)
+                    local listHeight = visibleCount * 30
+                    dropList.Visible = opened
+                    arrowLbl.Text = opened and '^' or 'v'
+                    wrapper.Size = UDim2.new(1, 0, 0, opened and (42 + listHeight) or 38)
+                    dropList.Size = UDim2.new(1, 0, 0, opened and listHeight or 0)
+                end
+
+                local function populate(items)
+                    for _, child in ipairs(dropList:GetChildren()) do
+                        if child:IsA('TextButton') then
+                            child:Destroy()
+                        end
+                    end
+                    for _, item in ipairs(items) do
+                        local optBtn = Utility:Create('TextButton', {
+                            Parent = dropList,
+                            BackgroundColor3 = ActiveTheme.SecondaryElementColor,
+                            Size = UDim2.new(1, 0, 0, 28),
+                            Font = Enum.Font.Gotham,
+                            Text = '  ' .. tostring(item),
+                            TextColor3 = ActiveTheme.PrimaryTextColor,
+                            TextSize = 13,
+                            TextXAlignment = Enum.TextXAlignment.Left,
+                            BorderSizePixel = 0,
+                            ZIndex = 11,
+                        }, {
+                            Utility:Create('UICorner', { CornerRadius = UDim.new(0, 4) }),
+                        })
+                        optBtn.MouseButton1Click:Connect(function()
+                            selected = item
+                            Config[name] = item
+                            selectedLbl.Text = tostring(item)
+                            setDropdownOpen(false)
+                            task.spawn(callback, item)
+                        end)
+                    end
+                end
+
+                populate(listItems)
+                if defaultItem ~= nil then
+                    selectedLbl.Text = tostring(defaultItem)
+                    task.spawn(callback, defaultItem)
+                end
+
+                toggleBtn.MouseButton1Click:Connect(function()
+                    setDropdownOpen(not opened)
+                end)
+
+                local api = {
+                    Set = function(_, val)
+                        selected = val
+                        Config[name] = val
+                        selectedLbl.Text = tostring(val)
+                        task.spawn(callback, val)
+                    end,
+                    UpdateDropdown = function(_, newItems)
+                        listItems = type(newItems) == 'table' and newItems or {}
+                        populate(listItems)
+                        if opened then
+                            setDropdownOpen(true)
+                        end
+                    end,
+                }
+                ConfigUpdates[name] = api
+                return api
+            end
+
+            function Elements:CreateColorpicker(name, defaultColor, debounceAmount, callback)
+                name = name or 'Colorpicker'
+                defaultColor = defaultColor or Color3.fromRGB(0, 125, 255)
+                callback = callback or function() end
+
+                local h, s, v = Color3.toHSV(defaultColor)
+                local opened = false
+                Config[name] = Utility:SplitColor(defaultColor)
+
+                local wrapper = Utility:Create('Frame', {
+                    Parent = sectionFrame,
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, 0, 0, 38),
+                })
+
+                local header = Utility:Create('Frame', {
+                    Parent = wrapper,
+                    BackgroundColor3 = ActiveTheme.PrimaryElementColor,
+                    Size = UDim2.new(1, 0, 0, 38),
+                }, {
+                    Utility:Create('UICorner', { CornerRadius = UDim.new(0, 5) }),
+                    Utility:Create('UIStroke', { Color = ActiveTheme.UIStrokeColor, Thickness = 1 }),
+                })
+
+                Utility:Create('TextLabel', {
+                    Parent = header,
+                    BackgroundTransparency = 1,
+                    Position = UDim2.new(0, 8, 0, 0),
+                    Size = UDim2.new(1, -50, 1, 0),
+                    Font = Enum.Font.Gotham,
+                    Text = name,
+                    TextColor3 = ActiveTheme.PrimaryTextColor,
+                    TextSize = 14,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                })
+
+                local preview = Utility:Create('Frame', {
+                    Parent = header,
+                    BackgroundColor3 = defaultColor,
+                    AnchorPoint = Vector2.new(1, 0.5),
+                    Position = UDim2.new(1, -8, 0.5, 0),
+                    Size = UDim2.new(0, 26, 0, 22),
+                }, {
+                    Utility:Create('UICorner', { CornerRadius = UDim.new(0, 4) }),
+                    Utility:Create('UIStroke', { Color = ActiveTheme.UIStrokeColor, Thickness = 1 }),
+                })
+
+                local panel = Utility:Create('Frame', {
+                    Parent = wrapper,
+                    BackgroundColor3 = ActiveTheme.PrimaryElementColor,
+                    Position = UDim2.new(0, 0, 0, 42),
+                    Size = UDim2.new(1, 0, 0, 108),
+                    Visible = false,
+                    ZIndex = 10,
+                }, {
+                    Utility:Create('UICorner', { CornerRadius = UDim.new(0, 5) }),
+                    Utility:Create('UIStroke', { Color = ActiveTheme.UIStrokeColor, Thickness = 1 }),
+                })
+
+                local svPad = Utility:Create('ImageButton', {
+                    Parent = panel,
+                    BackgroundColor3 = ActiveTheme.SecondaryElementColor,
+                    Position = UDim2.new(0, 8, 0, 8),
+                    Size = UDim2.new(1, -52, 0, 92),
+                    Image = 'rbxassetid://6523286724',
+                    AutoButtonColor = false,
+                    ZIndex = 11,
+                }, {
+                    Utility:Create('UICorner', { CornerRadius = UDim.new(0, 4) }),
+                })
+
+                local valBar = Utility:Create('ImageButton', {
+                    Parent = panel,
+                    BackgroundColor3 = ActiveTheme.SecondaryElementColor,
+                    AnchorPoint = Vector2.new(1, 0),
+                    Position = UDim2.new(1, -8, 0, 8),
+                    Size = UDim2.new(0, 28, 0, 92),
+                    Image = 'rbxassetid://6523291212',
+                    AutoButtonColor = false,
+                    ZIndex = 11,
+                }, {
+                    Utility:Create('UICorner', { CornerRadius = UDim.new(0, 4) }),
+                })
+
+                local function updateColor(fire)
+                    local col = Color3.fromHSV(math.clamp(h, 0, 1), math.clamp(s, 0, 1), math.clamp(v, 0, 1))
+                    preview.BackgroundColor3 = col
+                    Config[name] = Utility:SplitColor(col)
+                    if fire then
+                        task.spawn(callback, col)
+                    end
+                end
+
+                local toggleBtn = Utility:Create('TextButton', {
+                    Parent = header,
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, 0, 1, 0),
+                    Text = '',
+                    ZIndex = 5,
+                })
+
+                toggleBtn.MouseButton1Click:Connect(function()
+                    opened = not opened
+                    panel.Visible = opened
+                    wrapper.Size = UDim2.new(1, 0, 0, opened and 154 or 38)
+                end)
+
+                local pickingSV = false
+                local pickingV = false
+                local activeInput = nil
+
+                local function applySV(pos2)
+                    local rx = math.clamp((pos2.X - svPad.AbsolutePosition.X) / math.max(1, svPad.AbsoluteSize.X), 0, 1)
+                    local ry = math.clamp((pos2.Y - svPad.AbsolutePosition.Y) / math.max(1, svPad.AbsoluteSize.Y), 0, 1)
+                    h = 1 - rx
+                    s = 1 - ry
+                    updateColor(true)
+                end
+
+                local function applyV(pos2)
+                    local ry = math.clamp((pos2.Y - valBar.AbsolutePosition.Y) / math.max(1, valBar.AbsoluteSize.Y), 0, 1)
+                    v = 1 - ry
+                    updateColor(true)
+                end
+
+                TrackConnection(svPad.InputBegan:Connect(function(input)
+                    if IsPointerDownType(input.UserInputType) then
+                        pickingSV = true
+                        activeInput = input
+                        applySV(input.Position)
+                    end
+                end))
+
+                TrackConnection(valBar.InputBegan:Connect(function(input)
+                    if IsPointerDownType(input.UserInputType) then
+                        pickingV = true
+                        activeInput = input
+                        applyV(input.Position)
+                    end
+                end))
+
+                TrackConnection(UserInputService.InputChanged:Connect(function(input)
+                    if IsPointerMoveType(input.UserInputType) and (input == activeInput or input.UserInputType == Enum.UserInputType.Touch) then
+                        if pickingSV then
+                            applySV(input.Position)
+                        elseif pickingV then
+                            applyV(input.Position)
+                        end
+                    end
+                end))
+
+                TrackConnection(UserInputService.InputEnded:Connect(function(input)
+                    if input == activeInput or IsPointerDownType(input.UserInputType) then
+                        pickingSV = false
+                        pickingV = false
+                        activeInput = nil
+                    end
+                end))
+
+                updateColor(true)
+
+                local api = {
+                    Set = function(_, colVal)
+                        if typeof(colVal) == 'Color3' then
+                            h, s, v = Color3.toHSV(colVal)
+                            updateColor(true)
+                        end
+                    end,
+                }
+                ConfigUpdates[name] = api
+                return api
+            end
+
+            function Elements:CreateImage(name, url, imageSize)
+                name = name or 'Image'
+                url = url or 'rbxassetid://10579405264'
+                imageSize = imageSize or UDim2.new(0, 100, 0, 100)
+                local opened = false
+                local currentSize = imageSize
+
+                local wrapper = Utility:Create('Frame', {
+                    Parent = sectionFrame,
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, 0, 0, 38),
+                })
+
+                local header = Utility:Create('Frame', {
+                    Parent = wrapper,
+                    BackgroundColor3 = ActiveTheme.PrimaryElementColor,
+                    Size = UDim2.new(1, 0, 0, 38),
+                }, {
+                    Utility:Create('UICorner', { CornerRadius = UDim.new(0, 5) }),
+                    Utility:Create('UIStroke', { Color = ActiveTheme.UIStrokeColor, Thickness = 1 }),
+                })
+
+                Utility:Create('TextLabel', {
+                    Parent = header,
+                    BackgroundTransparency = 1,
+                    Position = UDim2.new(0, 8, 0, 0),
+                    Size = UDim2.new(1, -36, 1, 0),
+                    Font = Enum.Font.Gotham,
+                    Text = name,
+                    TextColor3 = ActiveTheme.PrimaryTextColor,
+                    TextSize = 14,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                })
+
+                local statusLbl = Utility:Create('TextLabel', {
+                    Parent = header,
+                    BackgroundTransparency = 1,
+                    AnchorPoint = Vector2.new(1, 0.5),
+                    Position = UDim2.new(1, -8, 0.5, 0),
+                    Size = UDim2.new(0, 20, 0, 20),
+                    Font = Enum.Font.GothamBold,
+                    Text = '+',
+                    TextColor3 = ActiveTheme.SecondaryTextColor,
+                    TextSize = 15,
+                })
+
+                local imgBox = Utility:Create('ScrollingFrame', {
+                    Parent = wrapper,
+                    BackgroundColor3 = ActiveTheme.PrimaryElementColor,
+                    Position = UDim2.new(0, 0, 0, 42),
+                    Size = UDim2.new(1, 0, 0, 0),
+                    Visible = false,
+                    ScrollBarThickness = 2,
+                    ScrollBarImageColor3 = ActiveTheme.ScrollBarColor,
+                    CanvasSize = UDim2.new(0, 0, 0, 0),
+                    AutomaticCanvasSize = Enum.AutomaticSize.XY,
+                }, {
+                    Utility:Create('UICorner', { CornerRadius = UDim.new(0, 5) }),
+                    Utility:Create('UIStroke', { Color = ActiveTheme.UIStrokeColor, Thickness = 1 }),
+                })
+
+                local imgLabel = Utility:Create('ImageLabel', {
+                    Parent = imgBox,
+                    BackgroundTransparency = 1,
+                    Size = currentSize,
+                    Image = url,
+                    ScaleType = Enum.ScaleType.Fit,
+                })
+
+                local btn = Utility:Create('TextButton', {
+                    Parent = header,
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, 0, 1, 0),
+                    Text = '',
+                    ZIndex = 4,
+                })
+
+                btn.MouseButton1Click:Connect(function()
+                    opened = not opened
+                    imgBox.Visible = opened
+                    statusLbl.Text = opened and '-' or '+'
+                    local boxHeight = math.clamp(currentSize.Y.Offset + 12, 60, 180)
+                    imgBox.Size = UDim2.new(1, 0, 0, opened and boxHeight or 0)
+                    wrapper.Size = UDim2.new(1, 0, 0, opened and (46 + boxHeight) or 38)
+                end)
+
+                return {
+                    UpdateImage = function(_, newUrl, newSize)
+                        if newUrl then
+                            url = newUrl
+                            imgLabel.Image = newUrl
+                        end
+                        if typeof(newSize) == 'UDim2' then
+                            currentSize = newSize
+                            imgLabel.Size = newSize
+                        end
+                    end,
+                }
+            end
+
+            return Elements
+        end
+
+        return Sections
+    end
+
+    return Tabs
+end
+
+local State = {
+    ResEnabled = true,
+    ResMode = 'Instant Hybrid',
+    BaimMissLim = 3,
+    AirSafePoint = true,
+    AaEnabled = true,
+    AaPitch = 'Down',
+    FakePitchMode = 'Disabled',
+    FakePitchAng = 0,
+    YawBase = 'camera',
+    YawMode = 'Backward',
+    YawOffset = 0,
+    ManualDir = 'Back',
+    YawMod = 'Center',
+    ModRange = 18,
+    ExtAngles = 0,
+    DesyncOn = true,
+    DesyncLimit = 72,
+    AutoInvert = true,
+    InvertKey = 'F',
+    FakeLagOn = true,
+    FakeLagTicks = 7,
+    FakeLagVar = 20,
+    AggroChoke = true,
+    FlickOn = true,
+    FlickYaw = 150,
+    FlickPitch = 'Up',
+    FlickWin = 0.10,
+    FlickShift = true,
+    FlickUnchoke = true,
+    JsAssist = true,
+    JsAirHc = 42,
+    JsChestFallback = true,
+    HitSoundOn = true,
+}
+
+local Tabs = Library:CreateWindow('Combat Suite', 'Default API', nil, nil, true, 'CombatSuiteConfigs', 'Default')
+local Tab = Tabs:CreateTab('Combat Suite', true, 'rbxassetid://10734975692')
+local SecRes = Tab:CreateSection('Resolver')
+local SecAaMain = Tab:CreateSection('Anti-Aim')
+local SecAaAdv = Tab:CreateSection('Desync & Flick')
+local SecMisc = Tab:CreateSection('Jump Scout')
+
+local AccentSlider = Color3.fromRGB(0, 125, 255)
+local AccentToggle = Color3.fromRGB(0, 255, 100)
+
+SecRes:CreateToggle('Enable Resolver', State.ResEnabled, AccentToggle, 0.15, function(v) State.ResEnabled = v end)
+SecRes:CreateDropdown('Resolver Mode', { 'Instant Hybrid', 'Freestanding Only', 'Brute-Force' }, State.ResMode, 0.15, function(v) State.ResMode = v end)
+SecRes:CreateSlider('Force BAim After Misses', 1, 6, State.BaimMissLim, AccentSlider, function(v) State.BaimMissLim = v end)
+SecRes:CreateToggle('Force Safe Point In-Air', State.AirSafePoint, AccentToggle, 0.15, function(v) State.AirSafePoint = v end)
+
+SecAaMain:CreateToggle('Enable Anti-Aim', State.AaEnabled, AccentToggle, 0.15, function(v) State.AaEnabled = v end)
+SecAaMain:CreateDropdown('Pitch', { 'Down', 'Up', 'Zero', 'Disabled' }, State.AaPitch, 0.15, function(v) State.AaPitch = v end)
+SecAaMain:CreateDropdown('Fake Pitch', { 'Disabled', 'Down', 'Up', 'Zero' }, State.FakePitchMode, 0.15, function(v) State.FakePitchMode = v end)
+SecAaMain:CreateSlider('Fake Pitch Offset', -20, 20, State.FakePitchAng, AccentSlider, function(v) State.FakePitchAng = v end)
+SecAaMain:CreateDropdown('Yaw Base', { 'camera', 'world' }, State.YawBase, 0.15, function(v) State.YawBase = v end)
+SecAaMain:CreateDropdown('Yaw Mode', { 'Backward', 'Freestanding', 'Manual' }, State.YawMode, 0.15, function(v) State.YawMode = v end)
+SecAaMain:CreateSlider('Yaw Offset', -180, 180, State.YawOffset, AccentSlider, function(v) State.YawOffset = v end)
+SecAaMain:CreateDropdown('Manual Dir', { 'Back', 'Left', 'Right' }, State.ManualDir, 0.15, function(v) State.ManualDir = v end)
+SecAaMain:CreateDropdown('Yaw Modifier', { 'Disabled', 'Center', '3-Way', '5-Way', 'Spin', 'Random', 'Sway' }, State.YawMod, 0.15, function(v) State.YawMod = v end)
+SecAaMain:CreateSlider('Modifier Range', 0, 60, State.ModRange, AccentSlider, function(v) State.ModRange = v end)
+SecAaMain:CreateSlider('Extended Angles', -100, 100, State.ExtAngles, AccentSlider, function(v) State.ExtAngles = v end)
+
+SecAaAdv:CreateToggle('Enable Desync', State.DesyncOn, AccentToggle, 0.15, function(v) State.DesyncOn = v end)
+SecAaAdv:CreateSlider('Desync Limit', 0, 86, State.DesyncLimit, AccentSlider, function(v) State.DesyncLimit = v end)
+SecAaAdv:CreateToggle('Auto Invert on Threat', State.AutoInvert, AccentToggle, 0.15, function(v) State.AutoInvert = v end)
+SecAaAdv:CreateKeybind('Invert Side', State.InvertKey, function() State.InvertKey = not State.InvertKey end)
+SecAaAdv:CreateToggle('Enable Fake Lag', State.FakeLagOn, AccentToggle, 0.15, function(v) State.FakeLagOn = v end)
+SecAaAdv:CreateSlider('Choke Ticks', 0, 14, State.FakeLagTicks, AccentSlider, function(v) State.FakeLagTicks = v end)
+SecAaAdv:CreateSlider('Choke Variability', 0, 100, State.FakeLagVar, AccentSlider, function(v) State.FakeLagVar = v end)
+SecAaAdv:CreateToggle('Lower Choke When Moving', State.AggroChoke, AccentToggle, 0.15, function(v) State.AggroChoke = v end)
+
+SecAaAdv:CreateToggle('Defensive Flick On Shot', State.FlickOn, AccentToggle, 0.15, function(v) State.FlickOn = v end)
+SecAaAdv:CreateSlider('Flick Offset', 90, 180, State.FlickYaw, AccentSlider, function(v) State.FlickYaw = v end)
+SecAaAdv:CreateDropdown('Flick Pitch', { 'Up', 'Down', 'Zero' }, State.FlickPitch, 0.15, function(v) State.FlickPitch = v end)
+SecAaAdv:CreateSlider('Flick Duration', 4, 25, 10, AccentSlider, function(v) State.FlickWin = v / 100 end)
+SecAaAdv:CreateToggle('DT Shift On Flick', State.FlickShift, AccentToggle, 0.15, function(v) State.FlickShift = v end)
+SecAaAdv:CreateToggle('Unchoke On Flick', State.FlickUnchoke, AccentToggle, 0.15, function(v) State.FlickUnchoke = v end)
+
+SecMisc:CreateToggle('Jump Scout Air Assist', State.JsAssist, AccentToggle, 0.15, function(v) State.JsAssist = v end)
+SecMisc:CreateSlider('Air Head Hitchance', 15, 95, State.JsAirHc, AccentSlider, function(v) State.JsAirHc = v end)
+SecMisc:CreateToggle('Allow Chest In-Air', State.JsChestFallback, AccentToggle, 0.15, function(v) State.JsChestFallback = v end)
+SecMisc:CreateToggle('3D Spatial Hit Sound', State.HitSoundOn, AccentToggle, 0.15, function(v) State.HitSoundOn = v end)
+
+local Records = {}
+local LastPlist = {}
+local AaCache = {}
+local BruteStages = { 58, -58, 0, 86, -86, 35, -35 }
+
+local FlickUntil = 0
+local FlickDir = 1
+local FlickActive = false
+local AirOverrideActive = false
+
+local function NormalizeAngle(angle)
+	angle = angle % 360
+	if angle > 180 then
+		angle -= 360
+	elseif angle < -180 then
+		angle += 360
+	end
+	return angle
+end
+
+local function GetRecord(slot)
+	local rec = Records[slot]
+	if not rec then
+		rec = {
+			misses = 0,
+			stage = 1,
+			last_side = 1,
+			last_yaw = 0,
+			jitter_count = 0,
+			fs_side = 0,
+			next_trace = 0,
+		}
+		Records[slot] = rec
+	end
+	return rec
+end
+
+local function IsScoutWeapon()
+	local wep = weapon.get_active()
+	if not wep or not wep.name then
+		return false
+	end
+	local lower = string.lower(wep.name)
+	return string.find(lower, 'scout', 1, true) ~= nil or string.find(lower, 'ssg', 1, true) ~= nil
+end
+
+local function GetEnemyFsSide(eyePos, enemyPos, enemyYaw)
+	local rad = math.rad(enemyYaw)
+	local rightVec = Vector3.new(-math.sin(rad), 0, math.cos(rad)) * 28
+	local leftHead = enemyPos - rightVec + Vector3.new(0, 4.5, 0)
+	local rightHead = enemyPos + rightVec + Vector3.new(0, 4.5, 0)
+	local fracL = trace.line(eyePos, leftHead)
+	local fracR = trace.line(eyePos, rightHead)
+	if fracL < fracR then
+		return -1
+	elseif fracR < fracL then
+		return 1
+	end
+	return 0
+end
+
+local function GetLocalFsSide(localPos, fallbackInvert)
+	local leftProbe = localPos + Vector3.new(-32, 4.5, 0)
+	local rightProbe = localPos + Vector3.new(32, 4.5, 0)
+	local enemies = entity.get_enemies()
+	local leftDanger = 0
+	local rightDanger = 0
+
+	for i = 1, #enemies do
+		local enemy = enemies[i]
+		if not entity.is_alive(enemy) then
+			continue
+		end
+		local ePos = entity.get_player_position(enemy)
+		if not ePos then
+			continue
+		end
+		local eEye = ePos + Vector3.new(0, 4.5, 0)
+		if trace.line(eEye, leftProbe) >= 0.99 then
+			leftDanger += 1
+		end
+		if trace.line(eEye, rightProbe) >= 0.99 then
+			rightDanger += 1
+		end
+	end
+
+	if leftDanger > rightDanger then
+		return -180, false
+	elseif rightDanger > leftDanger then
+		return 180, true
+	end
+	return 180, fallbackInvert
+end
+
+local function ApplyPlistCached(enemy, slot, offset, forceBaim, forceSp)
+	local prev = LastPlist[slot]
+	if prev and prev.offset == offset and prev.baim == forceBaim and prev.sp == forceSp then
+		return
+	end
+	LastPlist[slot] = {
+		offset = offset,
+		baim = forceBaim,
+		sp = forceSp,
+	}
+	plist.set(enemy, 'Force body yaw', true)
+	plist.set(enemy, 'Override yaw offset', offset)
+	plist.set(enemy, 'Override prefer body aim', forceBaim and 'Force' or '-')
+	plist.set(enemy, 'Override safe point', forceSp and 'Force' or '-')
+end
+
+local function UpdateJumpScoutAssist()
+	local inAir = not movement.is_grounded()
+	if State.JsAssist and inAir and IsScoutWeapon() then
+		rage.override_hitbox_hitchance('head', State.JsAirHc)
+		if State.JsChestFallback then
+			rage.override_hitboxes({ 'head', 'chest' })
+		end
+		AirOverrideActive = true
+	elseif AirOverrideActive then
+		AirOverrideActive = false
+		rage.reset()
+		if State.ResEnabled then
+			rage.override_hitbox_priority({ 'head', 'chest', 'pelvis' })
+		end
+	end
+end
+
+local function TriggerFlick()
+	if not State.AaEnabled or not State.FlickOn then
+		return
+	end
+	FlickDir = -FlickDir
+	FlickUntil = globals.curtime() + State.FlickWin
+	FlickActive = true
+
+	if State.FlickShift and rage.is_dt_charged() then
+		rage.shift_ticks(12, true)
+	end
+	if State.FlickUnchoke and aa.is_fake_lag_choking() then
+		aa.unchoke()
+	end
+end
+
+client.set_event_callback('aim_fire', function()
+	TriggerFlick()
+end)
+
+client.set_event_callback('aim_hit', function(e)
+	local rec = GetRecord(e.target)
+	rec.misses = 0
+	if State.HitSoundOn then
+		local pos = entity.get_player_hitbox_position(e.target, e.hitbox or 'head')
+		if pos then
+			sounds.play_spatial('sparkle', pos, 0.7, 1.25)
+		end
+	end
+end)
+
+client.set_event_callback('aim_miss', function(e)
+	if e.reason == 'resolver' then
+		local rec = GetRecord(e.target)
+		rec.misses += 1
+		rec.stage = (rec.stage % #BruteStages) + 1
+		rec.last_side = -rec.last_side
+		rec.next_trace = 0
+	end
+end)
+
+client.set_event_callback('round_start', function()
+	Records = {}
+	LastPlist = {}
+	plist.reset_all()
+end)
+
+local function UpdateResolver(now, localEye)
+	if not State.ResEnabled then
+		if next(LastPlist) ~= nil then
+			LastPlist = {}
+			plist.reset_all()
+		end
+		if not AirOverrideActive then
+			rage.reset()
+		end
+		return
+	end
+
+	if not AirOverrideActive then
+		rage.override_hitbox_priority({ 'head', 'chest', 'pelvis' })
+	end
+
+	local mode = State.ResMode
+	local baimLim = State.BaimMissLim
+	local airSp = State.AirSafePoint
+	local enemies = entity.get_enemies()
+	local activeSlots = {}
+
+	for i = 1, #enemies do
+		local enemy = enemies[i]
+		if not entity.is_alive(enemy) then
+			continue
+		end
+
+		local slot = entity.get_player_slot(enemy) or enemy
+		activeSlots[slot] = true
+
+		local rec = GetRecord(slot)
+		local info = entity.get_info(enemy)
+		local anim = entity.get_anim_state(enemy)
+		if not info or not anim then
+			continue
+		end
+
+		local yawDiff = math.abs(NormalizeAngle((info.yaw or 0) - rec.last_yaw))
+		if yawDiff > 45 then
+			rec.jitter_count = math.min(rec.jitter_count + 2, 10)
+		else
+			rec.jitter_count = math.max(rec.jitter_count - 1, 0)
+		end
+		rec.last_yaw = info.yaw or 0
+
+		local resolvedOffset = 0
+		if rec.misses > 0 or mode == 'Brute-Force' then
+			resolvedOffset = BruteStages[rec.stage] or 0
+		elseif (info.speed or 0) > 15 then
+			local lbyDelta = NormalizeAngle((anim.eye_angles_y or 0) - (anim.goal_feet_yaw or 0))
+			if math.abs(lbyDelta) > 8 then
+				resolvedOffset = math.clamp(lbyDelta, -58, 58)
+			else
+				resolvedOffset = rec.last_side * 58
+			end
+		else
+			if now >= rec.next_trace then
+				rec.fs_side = GetEnemyFsSide(localEye, info.position, info.yaw or 0)
+				rec.next_trace = now + 0.03
+			end
+			local fsSide = rec.fs_side
+			if mode == 'Freestanding Only' then
+				resolvedOffset = (fsSide ~= 0 and fsSide or rec.last_side) * 58
+			elseif rec.jitter_count >= 2 then
+				resolvedOffset = 0
+			elseif fsSide ~= 0 then
+				rec.last_side = fsSide
+				resolvedOffset = fsSide * 58
+			else
+				local desyncEst = anim.desync or 0
+				if math.abs(desyncEst) > 12 then
+					resolvedOffset = math.clamp(desyncEst, -86, 86)
+				else
+					resolvedOffset = rec.last_side * 58
+				end
+			end
+		end
+
+		local forceBaim = (rec.misses >= baimLim) or ((info.health or 100) <= 20 and (info.speed or 0) > 10)
+		local forceSp = airSp and info.is_in_air
+		ApplyPlistCached(enemy, slot, resolvedOffset, forceBaim, forceSp)
+	end
+
+	for slot in pairs(Records) do
+		if not activeSlots[slot] then
+			Records[slot] = nil
+			LastPlist[slot] = nil
+		end
+	end
+end
+
+local function UpdateAntiAim(now)
+	if not State.AaEnabled then
+		if next(AaCache) ~= nil then
+			AaCache = {}
+			FlickActive = false
+			aa.reset()
+		end
+		return
+	end
+
+	local localPlayer = entity.get_local_player()
+	local localPos = localPlayer and entity.get_player_position(localPlayer) or Vector3.zero
+	local speed = movement.get_speed()
+
+	local pitchVal = State.AaPitch
+	local fakePMode = State.FakePitchMode
+	local fakePAng = State.FakePitchAng
+	local yawBase = State.YawBase
+	local yMode = State.YawMode
+	local yOffset = State.YawOffset
+	local mDir = State.ManualDir
+	local modMode = State.YawMod
+	local modRange = State.ModRange
+	local extVal = State.ExtAngles
+
+	local dOn = State.DesyncOn
+	local dLim = State.DesyncLimit
+	local inv = State.InvertKey
+
+	if yMode == 'Backward' then
+		yOffset = NormalizeAngle(180 + yOffset)
+	elseif yMode == 'Manual' then
+		if mDir == 'Left' then
+			yOffset = NormalizeAngle(-90 + yOffset)
+		elseif mDir == 'Right' then
+			yOffset = NormalizeAngle(90 + yOffset)
+		else
+			yOffset = NormalizeAngle(180 + yOffset)
+		end
+	elseif yMode == 'Freestanding' then
+		local fsYaw, fsInv = GetLocalFsSide(localPos, inv)
+		yOffset = NormalizeAngle(fsYaw + yOffset)
+		if State.AutoInvert then
+			inv = fsInv
+		end
+	end
+
+	local activeMod = modMode
+	if now <= FlickUntil then
+		pitchVal = State.FlickPitch
+		yOffset = NormalizeAngle(State.FlickYaw * FlickDir)
+		activeMod = 'Disabled'
+	elseif FlickActive then
+		FlickActive = false
+	end
+
+	if AaCache.pitch ~= pitchVal then
+		aa.override_pitch(pitchVal)
+		AaCache.pitch = pitchVal
+	end
+
+	if fakePMode ~= 'Disabled' then
+		if AaCache.fake_pitch ~= fakePMode then
+			aa.override_fake_pitch(fakePMode)
+			AaCache.fake_pitch = fakePMode
+		end
+		if AaCache.fake_pitch_ang ~= fakePAng then
+			aa.override_fake_pitch_angle(fakePAng)
+			AaCache.fake_pitch_ang = fakePAng
+		end
+	elseif AaCache.fake_pitch ~= 'Disabled' then
+		aa.override_fake_pitch('Disabled')
+		AaCache.fake_pitch = 'Disabled'
+	end
+
+	if AaCache.ext ~= extVal then
+		aa.override_extended_angles(extVal)
+		AaCache.ext = extVal
+	end
+
+	if AaCache.yaw_base ~= yawBase then
+		aa.override_yaw(180, yawBase)
+		AaCache.yaw_base = yawBase
+	end
+
+	if AaCache.yaw_offset ~= yOffset then
+		aa.override_yaw_offset(yOffset, false)
+		AaCache.yaw_offset = yOffset
+	end
+
+	if activeMod == 'Sway' then
+		if AaCache.mod ~= 'Sway' or AaCache.mod_range ~= modRange then
+			aa.override_yaw_modifier(function(t)
+				return math.sin(t * 0.25) * modRange
+			end)
+			AaCache.mod = 'Sway'
+			AaCache.mod_range = modRange
+		end
+	elseif AaCache.mod ~= activeMod then
+		aa.override_yaw_modifier(activeMod)
+		AaCache.mod = activeMod
+	end
+
+	if dOn then
+		aa.override_body_yaw(true)
+		aa.override_inverter(inv)
+		aa.override_desync_limits(dLim, dLim)
+	else
+		aa.override_body_yaw(false)
+	end
+
+	if State.FakeLagOn then
+		local chokeCap = State.FakeLagTicks
+		if State.AggroChoke and speed > 120 then
+			chokeCap = math.max(3, math.floor(chokeCap * 0.5))
+		end
+		aa.override_fake_lag(true)
+		aa.override_fake_lag_limit(chokeCap)
+		aa.override_fake_lag_variability(State.FakeLagVar)
+	else
+		aa.override_fake_lag(false)
+	end
+end
+
+events.on_tick(function()
+	local now = globals.curtime()
+	local localEye = client.eye_position()
+
+	UpdateJumpScoutAssist()
+	UpdateResolver(now, localEye)
+	UpdateAntiAim(now)
+end)
+
+client.set_event_callback('shutdown', function()
+	plist.reset_all()
+	rage.reset()
+	aa.reset()
+	render.clear()
+end)
+
+return Library
