@@ -98,7 +98,7 @@
         [Enum.KeyCode.LeftParenthesis] = "(",
         [Enum.KeyCode.Semicolon] = ",",
         [Enum.KeyCode.Quote] = "'",
-        [Enum.KeyCode.BackSlash] = "\",
+        [Enum.KeyCode.BackSlash] = "\\",
         [Enum.KeyCode.Comma] = ",",
         [Enum.KeyCode.Period] = ".",
         [Enum.KeyCode.Slash] = "/",
@@ -392,7 +392,7 @@
             local List = {}
             
             for _,file in listfiles(Library.Directory .. "/configs") do
-                local Name = file:gsub(Library.Directory .. "/configs\", ""):gsub(".cfg", ""):gsub(Library.Directory .. "\configs\", "")
+                local Name = file:gsub(Library.Directory .. "/configs\\", ""):gsub(".cfg", ""):gsub(Library.Directory .. "\\configs\\", "")
                 List[#List + 1] = Name
             end
 
@@ -431,7 +431,7 @@
             local Items = Cfg.Items; do 
                 -- Component
                     Items.ColorpickerObject = Library:Create( "TextButton" , {
-                        Name = " ";
+                        Name = " ";
                         Text = "";
                         AutoButtonColor = false;
                         Parent = self.Items.Components;
@@ -443,7 +443,7 @@
                     
                     Items.InlineColorPicker = Library:Create( "Frame" , {
                         Parent = Items.ColorpickerObject;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 1, -2);
@@ -458,7 +458,7 @@
                     
                     Items.Inner = Library:Create( "Frame" , {
                         Parent = Items.InlineColorPicker;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 2, 0, 2);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -4, 1, -4);
@@ -472,7 +472,7 @@
                         Parent = Library.Other;
                         Text = "";
                         AutoButtonColor = false;
-                        Name = " ";
+                        Name = " ";
                         Visible = false;
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(0, 214, 0, 210);
@@ -483,7 +483,7 @@
                     Items.Fade = Library:Create( "Frame" , {
                         BorderColor3 = rgb(0, 0, 0);
                         Parent = Items.Colorpicker;
-                        Name = " ";
+                        Name = " ";
                         BackgroundTransparency = 1;
                         Position = dim2(0, 1, 0, 23);
                         Size = dim2(1, -2, 1, -24);
@@ -501,7 +501,7 @@
                     
                     Items.ColorTab = Library:Create( "Frame" , {
                         Parent = Items.Colorpicker;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 23);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 1, -24);
@@ -518,7 +518,7 @@
                     });
                     
                     Items.SatValHolder = Library:Create( "Frame" , {
-                        Name = " ";
+                        Name = " ";
                         Parent = Items.ColorTab;
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -36, 1, -41);
@@ -528,7 +528,7 @@
                     
                     Items.Inline = Library:Create( "Frame" , {
                         Parent = Items.SatValHolder;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 1, -2);
@@ -538,7 +538,7 @@
                     
                     Items.Color = Library:Create( "Frame" , {
                         Parent = Items.Inline;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 1, -2);
@@ -547,7 +547,7 @@
                     });
                     
                     Items.Val = Library:Create( "Frame" , {
-                        Name = " ";
+                        Name = " ";
                         Parent = Items.Color;
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, 0, 1, 0);
@@ -561,7 +561,7 @@
                     });
                     
                     Items.SatValPicker = Library:Create( "Frame" , {
-                        Name = " ";
+                        Name = " ";
                         AnchorPoint = vec2(0.5, 0);
                         Parent = Items.Color;
                         BorderColor3 = rgb(0, 0, 0);
@@ -573,7 +573,7 @@
                     
                     Items.inline = Library:Create( "Frame" , {
                         Parent = Items.SatValPicker;
-                        Name = " ";
+                        Name = " ";
                         ZIndex = 3;
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
@@ -584,7 +584,7 @@
                     
                     Items.Sat = Library:Create( "TextButton" , {
                         Parent = Items.Color;
-                        Name = " ";
+                        Name = " ";
                         Text = "";
                         AutoButtonColor = false;
                         Size = dim2(1, 0, 1, 0);
@@ -604,7 +604,7 @@
                     Items.AlphaInputFrame = Library:Create( "Frame" , {
                         AnchorPoint = vec2(0, 1);
                         Parent = Items.ColorTab;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 0, 1, 0);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -36, 0, 18);
@@ -614,7 +614,7 @@
                     
                     Items.Inline = Library:Create( "Frame" , {
                         Parent = Items.AlphaInputFrame;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 1, -2);
@@ -624,7 +624,7 @@
                     
                     Items.Input = Library:Create( "Frame" , {
                         Parent = Items.Inline;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 1, -2);
@@ -644,7 +644,7 @@
                         TextColor3 = themes.preset.text_color;
                         BorderColor3 = rgb(0, 0, 0);
                         Text = "255, 255, 255, 0";
-                        Name = " ";
+                        Name = " ";
                         ClearTextOnFocus = false;
                         Size = dim2(1, -2, 1, -2);
                         Position = dim2(0, 1, 0, 1);
@@ -671,7 +671,7 @@
                     Items.RGBTextBox = Library:Create( "Frame" , {
                         AnchorPoint = vec2(0, 1);
                         Parent = Items.ColorTab;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 0, 1, -20);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -36, 0, 18);
@@ -681,7 +681,7 @@
                     
                     Items.Inline = Library:Create( "Frame" , {
                         Parent = Items.RGBTextBox;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 1, -2);
@@ -691,7 +691,7 @@
                     
                     Items.Input = Library:Create( "Frame" , {
                         Parent = Items.Inline;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 1, -2);
@@ -711,7 +711,7 @@
                         TextColor3 = themes.preset.text_color;
                         BorderColor3 = rgb(0, 0, 0);
                         Text = "255, 255, 255, 0";
-                        Name = " ";
+                        Name = " ";
                         ClearTextOnFocus = false;
                         Size = dim2(1, -2, 1, -2);
                         Position = dim2(0, 1, 0, 1);
@@ -738,7 +738,7 @@
                     Items.AlphaSlider = Library:Create( "TextButton" , {
                         AnchorPoint = vec2(1, 1);
                         Parent = Items.ColorTab;
-                        Name = " ";
+                        Name = " ";
                         AutoButtonColor = false;
                         Text = "";
                         Position = dim2(1, 0, 1, 0);
@@ -750,7 +750,7 @@
                     
                     Items.Inline = Library:Create( "Frame" , {
                         Parent = Items.AlphaSlider;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 1, -2);
@@ -760,7 +760,7 @@
                     
                     Items.Background = Library:Create( "Frame" , {
                         Parent = Items.Inline;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 1, -2);
@@ -776,7 +776,7 @@
                     
                     Items.AlphaPicker = Library:Create( "Frame" , {
                         Parent = Items.Background;
-                        Name = " ";
+                        Name = " ";
                         BorderMode = Enum.BorderMode.Inset;
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, 2, 0, 3);
@@ -789,7 +789,7 @@
                         Parent = Items.ColorTab;
                         Text = "";
                         AutoButtonColor = false;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(1, -18, 1, 0);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(0, 16, 1, 0);
@@ -799,7 +799,7 @@
                     
                     Items.Inline = Library:Create( "Frame" , {
                         Parent = Items.HueSlider;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 1, -2);
@@ -809,7 +809,7 @@
                     
                     Items.hue_drag = Library:Create( "Frame" , {
                         Parent = Items.Inline;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 1, -2);
@@ -825,7 +825,7 @@
                     
                     Items.HuePicker = Library:Create( "Frame" , {
                         Parent = Items.hue_drag;
-                        Name = " ";
+                        Name = " ";
                         BorderMode = Enum.BorderMode.Inset;
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, 2, 0, 3);
@@ -837,7 +837,7 @@
                         Items.AnimationTab = Library:Create( "Frame" , {
                             Visible = false;
                             Parent = Items.Colorpicker;
-                            Name = " ";
+                            Name = " ";
                             Position = dim2(0, 1, 0, 23);
                             BorderColor3 = rgb(0, 0, 0);
                             Size = dim2(1, -2, 1, -24);
@@ -856,7 +856,7 @@
                         Items.Elements = Library:Create( "Frame" , {
                             BorderColor3 = rgb(0, 0, 0);
                             Parent = Items.AnimationTab;
-                            Name = " ";
+                            Name = " ";
                             BackgroundTransparency = 1;
                             Position = dim2(0, 6, 0, 0);
                             Size = dim2(1, -13, 0, 0);
@@ -903,7 +903,7 @@
                 -- 
                     Items.TabButtons = Library:Create( "Frame" , {
                         Parent = Items.Colorpicker;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 0, 0, 0);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, 0, 0, 23);
@@ -912,7 +912,7 @@
                     });
                     
                     Items.Accent = Library:Create( "Frame" , {
-                        Name = " ";
+                        Name = " ";
                         Parent = Items.TabButtons;
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, 0, 0, 2);
@@ -928,7 +928,7 @@
                     
                     Items.Outline = Library:Create( "Frame" , {
                         Parent = Items.TabButtons;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 0, 0, 2);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, 0, 0, 1);
@@ -945,7 +945,7 @@
                     Items.Buttons = Library:Create( "Frame" , {
                         Parent = Items.TabButtons;
                         BackgroundTransparency = 1;
-                        Name = " ";
+                        Name = " ";
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, 0, 1, -1);
                         BorderSizePixel = 0;
@@ -968,7 +968,7 @@
                         BorderColor3 = rgb(0, 0, 0);
                         AnchorPoint = vec2(0, 1);
                         Parent = Items.TabButtons;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 0, 1, 0);
                         Size = dim2(1, 0, 0, 1);
                         ZIndex = 2;
@@ -992,7 +992,7 @@
 
                         Temp.Button = Library:Create( "TextButton" , {
                             Parent = Items.Buttons;
-                            Name = " ";
+                            Name = " ";
                             Size = dim2(0, 0, 1, 0);
                             BorderColor3 = rgb(0, 0, 0);
                             BorderSizePixel = 0;
@@ -1008,7 +1008,7 @@
                             BorderColor3 = rgb(0, 0, 0);
                             Text = tab:gsub("Tab", "");
                             Parent = Temp.Button;
-                            Name = " ";
+                            Name = " ";
                             BackgroundTransparency = _==1 and 1;
                             Size = dim2(0, 0, 1, 0);
                             BorderSizePixel = 0;
@@ -1032,7 +1032,7 @@
                             BorderColor3 = rgb(0, 0, 0);
                             AnchorPoint = vec2(0, 1);
                             Parent = Temp.Button;
-                            Name = " ";
+                            Name = " ";
                             Position = dim2(0, 0, 1, 1);
                             Size = dim2(1, 0, 0, 1);
                             ZIndex = 3;
@@ -1397,7 +1397,7 @@
             
             Library.Items = Library:Create( "ScreenGui" , {
                 Parent = CoreGui;
-                Name = " ";
+                Name = " ";
                 Enabled = true;
                 ZIndexBehavior = Enum.ZIndexBehavior.Global;
                 IgnoreGuiInset = true;
@@ -1405,7 +1405,7 @@
             
             Library.Other = Library:Create( "ScreenGui" , {
                 Parent = CoreGui;
-                Name = " ";
+                Name = " ";
                 Enabled = false;
                 ZIndexBehavior = Enum.ZIndexBehavior.Sibling;
                 IgnoreGuiInset = true;
@@ -1415,7 +1415,7 @@
                 -- Window
                     Items.Window = Library:Create( "Frame" , {
                         Parent = Library.Items;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0.5, -Cfg.Size.X.Offset / 2, 0.5, -Cfg.Size.Y.Offset / 2);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = Cfg.Size;
@@ -1425,7 +1425,7 @@
 
                     Items.Inline = Library:Create( "Frame" , {
                         Parent = Items.Window;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 4);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 1, -5);
@@ -1435,7 +1435,7 @@
                     
                     Items.Gradient = Library:Create( "Frame" , {
                         Parent = Items.Inline;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 0, 16);
@@ -1451,7 +1451,7 @@
                     
                     Items.Inline = Library:Create( "Frame" , {
                         Parent = Items.Inline;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 5, 0, 18);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -10, 1, -23);
@@ -1461,7 +1461,7 @@
                     
                     Items.Outline = Library:Create( "Frame" , {
                         Parent = Items.Inline;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 1, -2);
@@ -1471,7 +1471,7 @@
                     
                     Items.Background = Library:Create( "Frame" , {
                         Parent = Items.Outline;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 1, -2);
@@ -1481,7 +1481,7 @@
                     
                     Items.PageHolder = Library:Create( "Frame" , {
                         Parent = Items.Background;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 1, -2);
@@ -1491,7 +1491,7 @@
                     
                     Items.TabButtons = Library:Create( "Frame" , {
                         Parent = Items.PageHolder;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 0, 23);
@@ -1500,7 +1500,7 @@
                     });
                     
                     Items.Accent = Library:Create( "Frame" , {
-                        Name = " ";
+                        Name = " ";
                         Parent = Items.TabButtons;
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, 0, 0, 2);
@@ -1516,7 +1516,7 @@
                     
                     Items.Outline = Library:Create( "Frame" , {
                         Parent = Items.TabButtons;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 0, 0, 2);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, 0, 0, 1);
@@ -1533,7 +1533,7 @@
                     Items.Buttons = Library:Create( "Frame" , {
                         Parent = Items.TabButtons;
                         BackgroundTransparency = 1;
-                        Name = " ";
+                        Name = " ";
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, 0, 1, -1);
                         BorderSizePixel = 0;
@@ -1556,7 +1556,7 @@
                         BorderColor3 = rgb(0, 0, 0);
                         AnchorPoint = vec2(0, 1);
                         Parent = Items.TabButtons;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 0, 1, 0);
                         Size = dim2(1, 0, 0, 1);
                         ZIndex = 2;
@@ -1566,7 +1566,7 @@
                     
                     Items.PageHolder = Library:Create( "Frame" , {
                         Parent = Items.PageHolder;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 24);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 1, -25);
@@ -1576,7 +1576,7 @@
 
                     Items.Fade = Library:Create( "Frame" , {
                         Parent = Items.PageHolder;
-                        Name = " ";
+                        Name = " ";
                         BackgroundTransparency = 1;
                         Size = dim2(1, 0, 1, 0);
                         BorderColor3 = rgb(0, 0, 0);
@@ -1586,7 +1586,7 @@
                     });	Library:Themify(Items.Fade, "background", "BackgroundColor3")                
 
                     Items.FadeGradient = Library:Create( "Frame" , {
-                        Name = " ";
+                        Name = " ";
                         Parent = Items.Fade;
                         ZIndex = 5;
                         BorderColor3 = rgb(0, 0, 0);
@@ -1602,7 +1602,7 @@
                     }); Library:SaveGradient(gradient, "Deselected");                
 
                     Items.Gradient = Library:Create( "Frame" , {
-                        Name = " ";
+                        Name = " ";
                         Parent = Items.PageHolder;
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, 0, 0, 20);
@@ -1618,7 +1618,7 @@
                     
                     -- Items.Outline = Library:Create( "Frame" , {
                     --     Parent = Items.PageHolder;
-                    --     Name = " ";
+                    --     Name = " ";
                     --     Position = dim2(0, 2, 0, 3);
                     --     BorderColor3 = rgb(0, 0, 0);
                     --     Size = dim2(1, -4, 0, 1);
@@ -1629,7 +1629,7 @@
                     Items.Inline = Library:Create( "Frame" , {
                         Parent = Items.Inline;
                         Size = dim2(1, -2, 1, -5);
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 4);
                         BorderColor3 = rgb(0, 0, 0);
                         ZIndex = 0;
@@ -1639,7 +1639,7 @@
                     
                     Items.Accent = Library:Create( "Frame" , {
                         Parent = Items.Window;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 0, 2);
@@ -1655,7 +1655,7 @@
                     
                     Items.Outline = Library:Create( "Frame" , {
                         Parent = Items.Window;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 0, 0, 3);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, 0, 0, 1);
@@ -1669,7 +1669,7 @@
                         BorderColor3 = rgb(0, 0, 0);
                         Text = Cfg.Name;
                         Parent = Items.Window;
-                        Name = " ";
+                        Name = " ";
                         BackgroundTransparency = 1;
                         Position = dim2(0, 5, 0, 6);
                         BorderSizePixel = 0;
@@ -1687,7 +1687,7 @@
                 -- Keybind list (converted to Floating Toggle Button with Window Button style)
                     Items.Keybind_List = Library:Create( "Frame" , {
                         Parent = Library.Items;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 20, 0, 120);
                         BorderColor3 = rgb(0, 0, 0);
                         BorderSizePixel = 0;
@@ -1699,7 +1699,7 @@
                         
                     Items.Inline = Library:Create( "Frame" , {
                         Parent = Items.Keybind_List;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 4);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 0, 24);
@@ -1717,7 +1717,7 @@
                     
                     Items.Accent = Library:Create( "Frame" , {
                         Parent = Items.Keybind_List;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 0, 2);
@@ -1733,7 +1733,7 @@
                     
                     Items.Outline = Library:Create( "Frame" , {
                         Parent = Items.Keybind_List;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 0, 0, 3);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, 0, 0, 1);
@@ -1743,7 +1743,7 @@
 
                     -- Button inside Keybind_List using Window Button style
                     Items.FloatingBtnOutline = Library:Create( "Frame" , {
-                        Name = " ";
+                        Name = " ";
                         Parent = Items.Inline;
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, 0, 0, 18);
@@ -1753,7 +1753,7 @@
 
                     Items.FloatingBtnInner = Library:Create( "Frame" , {
                         Parent = Items.FloatingBtnOutline;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 1, -2);
@@ -1763,7 +1763,7 @@
 
                     Items.FloatingBtnBg = Library:Create( "Frame" , {
                         Parent = Items.FloatingBtnInner;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 1, -2);
@@ -1783,7 +1783,7 @@
                         BorderColor3 = rgb(0, 0, 0);
                         Text = "Toggle UI";
                         Parent = Items.FloatingBtnBg;
-                        Name = " ";
+                        Name = " ";
                         Size = dim2(1, 0, 1, 0);
                         BackgroundTransparency = 1;
                         Position = dim2(0, 0, 0, 0);
@@ -1800,7 +1800,7 @@
 
                     Items.FloatingBtnClick = Library:Create( "TextButton" , {
                         Parent = Items.FloatingBtnBg;
-                        Name = " ";
+                        Name = " ";
                         Text = "";
                         AutoButtonColor = false;
                         BackgroundTransparency = 1;
@@ -1825,7 +1825,7 @@
                     Items.Elements = Library:Create( "Frame" , {
                         BorderColor3 = rgb(0, 0, 0);
                         Parent = Items.Keybind_List;
-                        Name = " ";
+                        Name = " ";
                         Visible = false;
                         BackgroundTransparency = 1;
                         Position = dim2(0, 16, 0, 38);
@@ -1841,7 +1841,7 @@
                         BorderColor3 = rgb(0, 0, 0);
                         Text = "Activity: Ready";
                         Parent = Items.Keybind_List;
-                        Name = " ";
+                        Name = " ";
                         Visible = false;
                         AutomaticSize = Enum.AutomaticSize.XY;
                         BackgroundTransparency = 1;
@@ -1854,7 +1854,7 @@
 
                     Items.ActivityLine = Library:Create( "Frame" , {
                         Parent = Items.Keybind_List;
-                        Name = " ";
+                        Name = " ";
                         Visible = false;
                         Position = dim2(0, 5, 1, 5);
                         BorderColor3 = rgb(0, 0, 0);
@@ -1867,7 +1867,7 @@
                 -- Watermark
                     Items.Watermark = Library:Create( "Frame" , {
                         Parent = Library.Items;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 20, 0, 60);
                         BorderColor3 = rgb(0, 0, 0);
                         BorderSizePixel = 0;
@@ -1884,7 +1884,7 @@
                     
                     Items.Holder = Library:Create( "Frame" , {
                         Parent = Items.Watermark;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 1, -2);
@@ -1899,7 +1899,7 @@
                     });  Library:SaveGradient(grad, "Selected");
                     
                     Items.Accent = Library:Create( "Frame" , {
-                        Name = " ";
+                        Name = " ";
                         Parent = Items.Watermark;
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, 0, 0, 2);
@@ -1915,7 +1915,7 @@
                     
                     Items.Outline = Library:Create( "Frame" , {
                         Parent = Items.Watermark;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 0, 0, 2);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, 0, 0, 1);
@@ -1930,7 +1930,7 @@
                         RichText = true;
                         Text = Cfg.Name .. "lua";
                         Parent = Items.Watermark;
-                        Name = " ";
+                        Name = " ";
                         BackgroundTransparency = 1;
                         Position = dim2(0, 14, 0, -2);
                         BorderSizePixel = 0;
@@ -2042,7 +2042,7 @@
                 -- Tab buttons 
                     Items.Button = Library:Create( "TextButton" , {
                         Parent = self.Items.Buttons;
-                        Name = " ";
+                        Name = " ";
                         Size = dim2(0, 0, 1, 0);
                         BorderColor3 = rgb(0, 0, 0);
                         BorderSizePixel = 0;
@@ -2058,7 +2058,7 @@
                         BorderColor3 = rgb(0, 0, 0);
                         Text = Cfg.Name;
                         Parent = Items.Button;
-                        Name = " ";
+                        Name = " ";
                         BackgroundTransparency = 0;
                         Size = dim2(0, 0, 1, 0);
                         BorderSizePixel = 0;
@@ -2082,7 +2082,7 @@
                         BorderColor3 = rgb(0, 0, 0);
                         AnchorPoint = vec2(0, 1);
                         Parent = Items.Button;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 0, 1, 1);
                         Size = dim2(1, -2, 0, 1);
                         ZIndex = 3;
@@ -2108,7 +2108,7 @@
                 -- Page directory 
                     Items.Page = Library:Create( "Frame" , {
                         Parent = Library.Other; -- self.Items.PageHolder
-                        Name = " ";
+                        Name = " ";
                         Visible = false;
                         BackgroundTransparency = 1;
                         Position = dim2(0, 2, 0, 2);
@@ -2130,7 +2130,7 @@
                     Items.Left = Library:Create( "Frame" , {
                         Parent = Items.Page;
                         BackgroundTransparency = 1;
-                        Name = " ";
+                        Name = " ";
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(0, 100, 0, 100);
                         BorderSizePixel = 0;
@@ -2146,7 +2146,7 @@
                     Items.Right = Library:Create( "Frame" , {
                         Parent = Items.Page;
                         BackgroundTransparency = 1;
-                        Name = " ";
+                        Name = " ";
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(0, 100, 0, 100);
                         BorderSizePixel = 0;
@@ -2234,7 +2234,7 @@
                 Items.Column = Library:Create( "Frame" , {
                     Parent = self.Items.Page;
                     BackgroundTransparency = 1;
-                    Name = " ";
+                    Name = " ";
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(0, 100, 0, 100);
                     BorderSizePixel = 0;
@@ -2248,7 +2248,7 @@
                 });
                 
                 Items.Outline = Library:Create( "Frame" , {
-                    Name = " ";
+                    Name = " ";
                     Parent = Items.Column;
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(1, 0, 1, -84);
@@ -2258,7 +2258,7 @@
                 
                 Items.PriorityHolder = Library:Create( "Frame" , {
                     Parent = Items.Outline;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 1, 0, 19);
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(1, -2, 0, 18);
@@ -2268,7 +2268,7 @@
                 
                 Items.Inline = Library:Create( "Frame" , {
                     Parent = Items.PriorityHolder;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 1, 0, 1);
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(1, -2, 1, -2);
@@ -2278,7 +2278,7 @@
                 
                 Items.Background = Library:Create( "Frame" , {
                     Parent = Items.Inline;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 1, 0, 1);
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(1, -2, 1, -2);
@@ -2307,7 +2307,7 @@
                     BorderColor3 = rgb(0, 0, 0);
                     Text = "Name";
                     Parent = Items.Background;
-                    Name = " ";
+                    Name = " ";
                     BackgroundTransparency = 1;
                     Size = dim2(1, 0, 1, 0);
                     BorderSizePixel = 0;
@@ -2328,7 +2328,7 @@
                     BorderColor3 = rgb(0, 0, 0);
                     Text = "UserId";
                     Parent = Items.Background;
-                    Name = " ";
+                    Name = " ";
                     BackgroundTransparency = 1;
                     Size = dim2(1, 0, 1, 0);
                     BorderSizePixel = 0;
@@ -2349,7 +2349,7 @@
                     BorderColor3 = rgb(0, 0, 0);
                     Text = "Priority";
                     Parent = Items.Background;
-                    Name = " ";
+                    Name = " ";
                     BackgroundTransparency = 1;
                     Size = dim2(1, 0, 1, 0);
                     BorderSizePixel = 0;
@@ -2391,7 +2391,7 @@
                     BorderColor3 = rgb(0, 0, 0);
                     AnchorPoint = vec2(1, 0);
                     Parent = Items.Outline;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(1, -1, 0, 1);
                     Size = dim2(0, 58, 0, 18);
                     Selectable = false;
@@ -2401,7 +2401,7 @@
                 
                 Items.Inline = Library:Create( "Frame" , {
                     Parent = Items.Refresh;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 1, 0, 1);
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(1, -2, 1, -2);
@@ -2411,7 +2411,7 @@
                 
                 Items.Background = Library:Create( "Frame" , {
                     Parent = Items.Inline;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 1, 0, 1);
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(1, -2, 1, -2);
@@ -2431,7 +2431,7 @@
                     BorderColor3 = rgb(0, 0, 0);
                     Text = "Refresh";
                     Parent = Items.Background;
-                    Name = " ";
+                    Name = " ";
                     Size = dim2(1, 0, 1, 0);
                     Position = dim2(0, 3, 0, 0);
                     BackgroundTransparency = 1;
@@ -2454,7 +2454,7 @@
                 Items.Holder = Library:Create( "Frame" , {
                     BorderColor3 = rgb(0, 0, 0);
                     Parent = Items.Outline;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 1, 0, 1);
                     Size = dim2(1, -60, 0, 18);
                     BorderSizePixel = 0;
@@ -2465,7 +2465,7 @@
                     Active = true;
                     BorderColor3 = rgb(0, 0, 0);
                     Parent = Items.Holder;
-                    Name = " ";    
+                    Name = " ";    
                     Selectable = false;
                     Position = dim2(0, 5, 0, 0);
                     Size = dim2(1, 0, 1, 0);
@@ -2488,7 +2488,7 @@
 
                 Items.Inline = Library:Create( "Frame" , {
                     Parent = Items.Holder;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 1, 0, 1);
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(1, -2, 1, -2);
@@ -2498,7 +2498,7 @@
                 
                 Items.Background = Library:Create( "Frame" , {
                     Parent = Items.Inline;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 1, 0, 1);
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(1, -2, 1, -2);
@@ -2513,7 +2513,7 @@
                 }); Library:SaveGradient(gradient, "Selected");             
                 
                 Items.PlayerSelection = Library:Create( "Frame" , {
-                    Name = " ";
+                    Name = " ";
                     Parent = Items.Column;
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(1, 0, 0, 80);
@@ -2524,7 +2524,7 @@
                 Items.ImageProfile = Library:Create( "ImageLabel" , {
                     BorderColor3 = rgb(0, 0, 0);
                     Parent = Items.PlayerSelection;
-                    Name = " ";
+                    Name = " ";
                     AnchorPoint = vec2(0, 0.5);
                     Image = "rbxassetid://131920135912699";
                     BackgroundTransparency = 1;
@@ -2536,7 +2536,7 @@
                 
                 Items.Elements = Library:Create( "Frame" , {
                     Parent = Items.PlayerSelection;
-                    Name = " ";
+                    Name = " ";
                     BackgroundTransparency = 1;
                     Position = dim2(0, 84, 0, 8);
                     BorderColor3 = rgb(0, 0, 0);
@@ -2562,7 +2562,7 @@
                     Parent = Items.PlayerSelection;
                     BackgroundTransparency = 1;
                     Position = dim2(1, -4, 0, 8);
-                    Name = " ";
+                    Name = " ";
                     Size = dim2(0, 150, 0, 1);
                     BorderSizePixel = 0;
                     BackgroundColor3 = rgb(255, 255, 255)
@@ -2589,7 +2589,7 @@
                     Active = false;
                     BorderColor3 = rgb(0, 0, 0);
                     Parent = Items.ScrollingFrame;
-                    Name = " ";
+                    Name = " ";
                     Size = dim2(1, -2, 0, 19);
                     BackgroundTransparency = 1;
                     Position = dim2(0, 1, 0, 1);
@@ -2620,7 +2620,7 @@
                     BorderColor3 = rgb(0, 0, 0);
                     Text = player.Name;
                     Parent = SeperateData.Background;
-                    Name = " ";
+                    Name = " ";
                     Size = dim2(1, 0, 1, 0);
                     BackgroundTransparency = 1;
                     TextXAlignment = Enum.TextXAlignment.Left;
@@ -2647,7 +2647,7 @@
                     BorderColor3 = rgb(0, 0, 0);
                     Text = player.UserId;
                     Parent = SeperateData.Background;
-                    Name = " ";
+                    Name = " ";
                     BackgroundTransparency = 1;
                     Size = dim2(1, 0, 1, 0);
                     BorderSizePixel = 0;
@@ -2668,7 +2668,7 @@
                     BorderColor3 = rgb(0, 0, 0);
                     Text = player.Name == Players.LocalPlayer.Name and "LocalPlayer" or "Neutral";
                     Parent = SeperateData.Background;
-                    Name = " ";
+                    Name = " ";
                     Size = dim2(1, 0, 1, 0);
                     BackgroundTransparency = 1;
                     TextXAlignment = Enum.TextXAlignment.Right;
@@ -2781,7 +2781,7 @@
             local Items = Cfg.Items; do
                 Items.Section = Library:Create( "Frame" , {
                     Parent = self.Items[Cfg.Side];
-                    Name = " ";
+                    Name = " ";
                     Size = dim2(1, 0, Cfg.Size or 0, -4);
                     BorderColor3 = rgb(0, 0, 0);
                     BorderSizePixel = 0;
@@ -2792,7 +2792,7 @@
                 -- Tab buttons 
                     Items.TabButtons = Library:Create( "Frame" , {
                         Parent = Items.Section;
-                        Name = " ";
+                        Name = " ";
                         ZIndex = 2;
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
@@ -2802,7 +2802,7 @@
                     });
                     
                     Items.Accent = Library:Create( "Frame" , {
-                        Name = " ";
+                        Name = " ";
                         ZIndex = 2;
                         Parent = Items.TabButtons;
                         BorderColor3 = rgb(0, 0, 0);
@@ -2819,7 +2819,7 @@
                     
                     Items.Outline = Library:Create( "Frame" , {
                         Parent = Items.TabButtons;
-                        Name = " ";
+                        Name = " ";
                         ZIndex = 2;
                         Position = dim2(0, 0, 0, 2);
                         BorderColor3 = rgb(0, 0, 0);
@@ -2838,7 +2838,7 @@
                         Parent = Items.TabButtons;
                         BackgroundTransparency = 1;
                         ZIndex = 3;
-                        Name = " ";
+                        Name = " ";
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, 0, 1, -1);
                         BorderSizePixel = 0;
@@ -2861,7 +2861,7 @@
                         BorderColor3 = rgb(0, 0, 0);
                         AnchorPoint = vec2(0, 1);
                         Parent = Items.TabButtons;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 0, 1, 0);
                         Size = dim2(1, 0, 0, 1);
                         ZIndex = 3;
@@ -2873,7 +2873,7 @@
                 Items.Inline = Library:Create( "Frame" , {
                     Parent = Items.Section;
                     Size = dim2(1, -2, Cfg.Size and 1 or 0, -4);
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 1, 0, 4);
                     BorderColor3 = rgb(0, 0, 0);
                     BorderSizePixel = 0;
@@ -2884,7 +2884,7 @@
                 Items.Fade = Library:Create( "Frame" , {
                     Parent = Items.Inline;
                     Size = dim2(1, 0, 1, -24);
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 0, 0, 24);
                     BorderColor3 = rgb(0, 0, 0);
                     BorderSizePixel = 0;
@@ -2895,7 +2895,7 @@
 
                 Items.Gradient = Library:Create( "Frame" , {
                     Parent = Items.Inline;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 1, 0, 1);
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(1, -2, 0, 16);
@@ -2916,7 +2916,7 @@
                 
                 Items.Accent = Library:Create( "Frame" , {
                     Parent = Items.Section;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 1, 0, 1);
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(1, -2, 0, 2);
@@ -2932,7 +2932,7 @@
                 
                 Items.Outline = Library:Create( "Frame" , {
                     Parent = Items.Section;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 0, 0, 3);
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(1, 0, 0, 1);
@@ -2948,7 +2948,7 @@
                 Items.Elements = Library:Create( "Frame" , {
                     BorderColor3 = rgb(0, 0, 0);
                     Parent = Items.Inline; -- SubItems.Inline
-                    Name = " ";
+                    Name = " ";
                     Visible = true;
                     BackgroundTransparency = 1;
                     Position = dim2(0, 6, 0, 26);
@@ -2988,7 +2988,7 @@
                     Visible = false;
                     BorderColor3 = rgb(0, 0, 0);
                     AnchorPoint = vec2(1, 0);
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(1, -2, 0, 22);
                     Parent = Items.Inline;
                     Size = dim2(0, 4, 1, -18);
@@ -3019,7 +3019,7 @@
                     -- Tab buttons 
                         SubItems.Button = Library:Create( "TextButton" , {
                             Parent = Items.Buttons;
-                            Name = " ";
+                            Name = " ";
                             ZIndex = 4;
                             Size = dim2(0, 0, 1, 0);
                             BorderColor3 = rgb(0, 0, 0);
@@ -3037,7 +3037,7 @@
                             Text = tab;
                             ZIndex = 4;
                             Parent = SubItems.Button;
-                            Name = " ";
+                            Name = " ";
                             BackgroundTransparency = Cfg.TabInfo and 0 or 1;
                             Size = dim2(0, 0, 1, 0);
                             BorderSizePixel = 0;
@@ -3062,7 +3062,7 @@
                             AnchorPoint = vec2(0, 1);
                             Parent = SubItems.Button;
                             ZIndex = 5;
-                            Name = " ";
+                            Name = " ";
                             Position = dim2(0, 0, 1, 1);
                             Size = dim2(1, 0, 0, 1);
                             BackgroundTransparency = Cfg.TabInfo and 1 or 0;
@@ -3088,7 +3088,7 @@
                         SubItems.Elements = Library:Create( "Frame" , {
                             BorderColor3 = rgb(0, 0, 0);
                             Parent = Library.Other; -- SubItems.Inline
-                            Name = " ";
+                            Name = " ";
                             Visible = false;
                             BackgroundTransparency = 1;
                             Position = dim2(0, 6, 0, 26);
@@ -3160,7 +3160,7 @@
             local Items = Cfg.Items; do
                 Items.Section = Library:Create( "Frame" , {
                     Parent = self.Items[Cfg.Side];
-                    Name = " ";
+                    Name = " ";
                     Size = dim2(1, 0, Cfg.Size or 0, -4);
                     BorderColor3 = rgb(0, 0, 0);
                     BorderSizePixel = 0;
@@ -3171,7 +3171,7 @@
                 Items.Inline = Library:Create( "Frame" , {
                     Parent = Items.Section;
                     Size = dim2(1, -2, Cfg.Size and 1 or 0, -4);
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 1, 0, 4);
                     BorderColor3 = rgb(0, 0, 0);
                     BorderSizePixel = 0;
@@ -3181,7 +3181,7 @@
 
                 Items.Gradient = Library:Create( "Frame" , {
                     Parent = Items.Inline;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 1, 0, 1);
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(1, -2, 0, 16);
@@ -3198,7 +3198,7 @@
                 Items.Elements = Library:Create( "Frame" , {
                     BorderColor3 = rgb(0, 0, 0);
                     Parent = Items.Inline;
-                    Name = " ";
+                    Name = " ";
                     BackgroundTransparency = 1;
                     Position = dim2(0, 6, 0, 20);
                     Size = dim2(1, -12, 0, 0);
@@ -3232,7 +3232,7 @@
                         Visible = false;
                         BorderColor3 = rgb(0, 0, 0);
                         AnchorPoint = vec2(1, 0);
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(1, -2, 0, 19);
                         Parent = Items.Inline;
                         Size = dim2(0, 4, 1, -21);
@@ -3269,7 +3269,7 @@
                 
                 Items.Accent = Library:Create( "Frame" , {
                     Parent = Items.Section;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 1, 0, 1);
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(1, -2, 0, 2);
@@ -3285,7 +3285,7 @@
                 
                 Items.Outline = Library:Create( "Frame" , {
                     Parent = Items.Section;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 0, 0, 3);
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(1, 0, 0, 1);
@@ -3299,7 +3299,7 @@
                     BorderColor3 = rgb(0, 0, 0);
                     Text = Cfg.Name;
                     Parent = Items.Section;
-                    Name = " ";
+                    Name = " ";
                     BackgroundTransparency = 1;
                     Position = dim2(0, 5, 0, 6);
                     BorderSizePixel = 0;
@@ -3344,7 +3344,7 @@
                     Text = "";
                     Parent = self.Items.GroupElements or self.Items.Elements;
                     BackgroundTransparency = 1;
-                    Name = " ";
+                    Name = " ";
                     Size = dim2(1, 0, 0, 11);
                     BorderSizePixel = 0;
                     TextSize = 14;
@@ -3352,7 +3352,7 @@
                 });
 
                 Items.Outline = Library:Create( "Frame" , {
-                    Name = " ";
+                    Name = " ";
                     Parent = Items.Object;
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(0, 11, 0, 11);
@@ -3362,7 +3362,7 @@
 
                 Items.Accent = Library:Create( "Frame" , {
                     Parent = Items.Outline;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 1, 0, 1);
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(1, -2, 1, -2);
@@ -3384,7 +3384,7 @@
                     BorderColor3 = rgb(0, 0, 0);
                     Text = Cfg.Name;
                     Parent = Items.Object;
-                    Name = " ";
+                    Name = " ";
                     BackgroundTransparency = 1;
                     Position = dim2(0, 15, 0, -2);
                     BorderSizePixel = 0;
@@ -3400,7 +3400,7 @@
 
                 Items.Components = Library:Create( "Frame" , {
                     Parent = Items.Object;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(1, 0, 0, 0);
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(0, 0, 1, 0);
@@ -3421,7 +3421,7 @@
                         Items.ArrowHolder = Library:Create( "Frame" , {
                             Parent = Items.Components;
                             BackgroundTransparency = 1;
-                            Name = " ";
+                            Name = " ";
                             BorderColor3 = rgb(0, 0, 0);
                             Size = dim2(0, 7, 0, 7);
                             BorderSizePixel = 0;
@@ -3432,7 +3432,7 @@
                             ScaleType = Enum.ScaleType.Fit;
                             BorderColor3 = rgb(0, 0, 0);
                             Parent = Items.ArrowHolder;
-                            Name = " ";
+                            Name = " ";
                             ResampleMode = Enum.ResamplerMode.Pixelated;
                             BackgroundTransparency = 1;
                             Size = dim2(0, 7, 1, 7);
@@ -3447,7 +3447,7 @@
                             LayoutOrder = 2;
                             BorderColor3 = rgb(0, 0, 0);
                             Parent = Library.Other;
-                            Name = " ";
+                            Name = " ";
                             Visible = false;
                             BackgroundTransparency = 1;
                             Position = dim2(0, 6, 0, 20);
@@ -3459,7 +3459,7 @@
 
                         Items.Fade = Library:Create( "Frame" , {
                             Parent = Items.Group;
-                            Name = " ";
+                            Name = " ";
                             BackgroundTransparency = 1;
                             Size = dim2(1, 12, 1, 0);
                             BorderColor3 = rgb(0, 0, 0);
@@ -3470,7 +3470,7 @@
                         
                         Items.GroupElements = Library:Create( "Frame" , {
                             Parent = Items.Group;
-                            Name = " ";
+                            Name = " ";
                             BackgroundTransparency = 1;
                             Size = dim2(1, 12, 0, 0);
                             BorderColor3 = rgb(0, 0, 0);
@@ -3492,7 +3492,7 @@
                         
                         Items.GroupLine = Library:Create( "Frame" , {
                             Parent = Items.Group;
-                            Name = " ";
+                            Name = " ";
                             Position = dim2(0, 2, 0, 0);
                             BorderColor3 = rgb(0, 0, 0);
                             Size = dim2(0, 3, 1, 0);
@@ -3564,7 +3564,7 @@
                     Text = "";
                     Parent = self.Items.GroupElements or self.Items.Elements;
                     BackgroundTransparency = 1;
-                    Name = " ";
+                    Name = " ";
                     Size = dim2(1, 0, 0, 25);
                     BorderSizePixel = 0;
                     TextSize = 14;
@@ -3575,7 +3575,7 @@
                     Parent = Items.Slider;
                     Text = "";
                     AutoButtonColor = false;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 0, 0, 14);
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(1, 0, 0, 11);
@@ -3585,7 +3585,7 @@
                 
                 Items.Accent = Library:Create( "Frame" , {
                     Parent = Items.Outline;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 1, 0, 1);
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(0.5, -2, 1, -2);
@@ -3606,7 +3606,7 @@
                     BorderColor3 = rgb(0, 0, 0);
                     Text = "0.1";
                     Parent = Items.Outline;
-                    Name = " ";
+                    Name = " ";
                     BackgroundTransparency = 1;
                     Size = dim2(1, 0, 1, 0);
                     BorderSizePixel = 0;
@@ -3631,7 +3631,7 @@
                     BorderColor3 = rgb(0, 0, 0);
                     Text = Cfg.Name;
                     Parent = Items.Slider;
-                    Name = " ";
+                    Name = " ";
                     BackgroundTransparency = 1;
                     Position = dim2(0, 1, 0, 0);
                     BorderSizePixel = 0;
@@ -3647,7 +3647,7 @@
                 
                 Items.Components = Library:Create( "Frame" , {
                     Parent = Items.Slider;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(1, 0, 0, 2);
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(0, 0, 0, 11);
@@ -3670,7 +3670,7 @@
                     Parent = Items.Components;
                     Image = "rbxassetid://120056247050601";
                     BackgroundTransparency = 1;
-                    Name = " ";
+                    Name = " ";
                     Size = dim2(0, 7, 1, 0);
                     BorderSizePixel = 0;
                     BackgroundColor3 = rgb(255, 255, 255)
@@ -3683,7 +3683,7 @@
                     Parent = Items.Components;
                     Image = "rbxassetid://120458671764177";
                     BackgroundTransparency = 1;
-                    Name = " ";
+                    Name = " ";
                     Size = dim2(0, 7, 1, 0);
                     BorderSizePixel = 0;
                     BackgroundColor3 = rgb(255, 255, 255)
@@ -3696,7 +3696,7 @@
                     BorderColor3 = rgb(0, 0, 0);
                     Text = Cfg.Intervals;
                     Parent = Items.Components;
-                    Name = " ";
+                    Name = " ";
                     BackgroundTransparency = 1;
                     Position = dim2(0, 1, 0, 0);
                     BorderSizePixel = 0;
@@ -3780,7 +3780,7 @@
                 Ignore = properties.Ignore or false;
             }   
 
-            Cfg.Default = properties.Default or (Cfg.Multi and {Cfg.Items[1]}) or Cfg.Items[1] or "None"
+            Cfg.Default = properties.Default or (Cfg.Multi and {Cfg.Options[1]}) or Cfg.Options[1] or "None"
             Flags[Cfg.Flag] = Cfg.Default
             
             local Items = Cfg.Items; do 
@@ -3792,7 +3792,7 @@
                         Text = "";
                         Parent = self.Items.GroupElements or self.Items.Elements;
                         BackgroundTransparency = 1;
-                        Name = " ";
+                        Name = " ";
                         Size = dim2(1, 0, 0, 32);
                         BorderSizePixel = 0;
                         TextSize = 14;
@@ -3803,7 +3803,7 @@
                         Parent = Items.Dropdown;
                         AutoButtonColor = false;
                         Text = "";
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 0, 0, 14);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, 0, 0, 18);
@@ -3813,7 +3813,7 @@
 
                     Items.Inline = Library:Create( "Frame" , {
                         Parent = Items.Outline;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 1, -2);
@@ -3823,7 +3823,7 @@
 
                     Items.Background = Library:Create( "Frame" , {
                         Parent = Items.Inline;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 1, -2);
@@ -3837,7 +3837,7 @@
                         BorderColor3 = rgb(0, 0, 0);
                         Text = "Closest";
                         Parent = Items.Background;
-                        Name = " ";
+                        Name = " ";
                         Size = dim2(0, 0, 1, 0);
                         BackgroundTransparency = 1;
                         Position = dim2(0, 3, 0, 0);
@@ -3864,7 +3864,7 @@
                         BorderColor3 = rgb(0, 0, 0);
                         Text = Cfg.Multi and "..." or "-";
                         Parent = Items.Background;
-                        Name = " ";
+                        Name = " ";
                         AnchorPoint = vec2(1, 0);
                         Size = dim2(0, 0, 1, 0);
                         BackgroundTransparency = 1;
@@ -3886,7 +3886,7 @@
                         BorderColor3 = rgb(0, 0, 0);
                         Text = Cfg.Name;
                         Parent = Items.Dropdown;
-                        Name = " ";
+                        Name = " ";
                         BackgroundTransparency = 1;
                         Position = dim2(0, 1, 0, 0);
                         BorderSizePixel = 0;
@@ -3905,7 +3905,7 @@
                     Items.DropdownElements = Library:Create( "Frame" , {
                         Parent = Library.Other;
                         Size = dim2(0, 0, 0, 0);
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0.30000001192092896, 0, 0.5, 0);
                         BorderColor3 = rgb(0, 0, 0);
                         BorderSizePixel = 0;
@@ -3915,7 +3915,7 @@
                     
                     Items.Inline = Library:Create( "Frame" , {
                         Parent = Items.DropdownElements;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 1, -2);
@@ -3925,7 +3925,7 @@
                     
                     Items.DropdownHolder = Library:Create( "Frame" , {
                         Parent = Items.Inline;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 1, -2);
@@ -3953,7 +3953,7 @@
                     BorderColor3 = rgb(0, 0, 0);
                     Text = text;
                     Parent = Items.DropdownHolder;
-                    Name = " ";
+                    Name = " ";
                     ZIndex = 999;
                     Size = dim2(1, 0, 0, 0);
                     BackgroundTransparency = 1;
@@ -4134,7 +4134,7 @@
                     Text = "";
                     Parent = self.Items.Elements;
                     BackgroundTransparency = 1;
-                    Name = " ";
+                    Name = " ";
                     Size = dim2(1, 0, 0, 11);
                     BorderSizePixel = 0;
                     TextSize = 14;
@@ -4148,7 +4148,7 @@
                     Text = Cfg.Name;
                     Parent = Items.Label;
                     BackgroundTransparency = 1;
-                    Name = " ";
+                    Name = " ";
                     BorderSizePixel = 0;
                     AutomaticSize = Enum.AutomaticSize.XY;
                     TextSize = 12;
@@ -4162,7 +4162,7 @@
                 
                 Items.Components = Library:Create( "Frame" , {
                     Parent = Items.Label;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(1, 0, 0, 0);
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(0, 0, 1, 0);
@@ -4233,7 +4233,7 @@
                     Text = "";
                     Parent = self.Items.GroupElements or self.Items.Elements;
                     BackgroundTransparency = 1;
-                    Name = " ";
+                    Name = " ";
                     Size = dim2(1, 0, 0, 32);
                     BorderSizePixel = 0;
                     TextSize = 14;
@@ -4242,7 +4242,7 @@
                 
                 Items.Outline = Library:Create( "Frame" , {
                     Parent = Items.Textbox;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 0, 0, 14);
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(1, 0, 0, 18);
@@ -4252,7 +4252,7 @@
                 
                 Items.Inline = Library:Create( "Frame" , {
                     Parent = Items.Outline;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 1, 0, 1);
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(1, -2, 1, -2);
@@ -4262,7 +4262,7 @@
                 
                 Items.Background = Library:Create( "Frame" , {
                     Parent = Items.Inline;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 1, 0, 1);
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(1, -2, 1, -2);
@@ -4291,7 +4291,7 @@
                     Text = Cfg.Default;
                     Parent = Items.Background;
                     TextXAlignment= Enum.TextXAlignment.Left;
-                    Name = " ";
+                    Name = " ";
                     BackgroundTransparency = 1;
                     Position = dim2(0, 3, 0, 0);
                     CursorPosition = -1;
@@ -4310,7 +4310,7 @@
                     BorderColor3 = rgb(0, 0, 0);
                     Text = Cfg.Name;
                     Parent = Items.Textbox;
-                    Name = " ";
+                    Name = " ";
                     BackgroundTransparency = 1;
                     Position = dim2(0, 1, 0, 0);
                     BorderSizePixel = 0;
@@ -4377,7 +4377,7 @@
                         Parent = self.Items.Components;
                         AutoButtonColor = false;
                         Text = "";
-                        Name = " ";
+                        Name = " ";
                         Size = dim2(0, 10, 0, 11);
                         BorderColor3 = rgb(0, 0, 0);
                         BorderSizePixel = 0;
@@ -4388,7 +4388,7 @@
                     Items.Inline = Library:Create( "Frame" , {
                         Parent = Items.KeybindOutline;
                         Size = dim2(1, -2, 1, -2);
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         BorderSizePixel = 0;
@@ -4403,7 +4403,7 @@
                         Text = "MB2";
                         Parent = Items.Inline;
                         BackgroundTransparency = 1;
-                        Name = " ";
+                        Name = " ";
                         BorderSizePixel = 0;
                         AutomaticSize = Enum.AutomaticSize.XY;
                         TextSize = 12;
@@ -4432,7 +4432,7 @@
                     Items.ModeHolder = Library:Create( "Frame" , {
                         Parent = Library.Items;
                         Size = dim2(0, 150, 0, 44);
-                        Name = " ";
+                        Name = " ";
                         BorderColor3 = rgb(0, 0, 0);
                         BorderSizePixel = 0;
                         AutomaticSize = Enum.AutomaticSize.XY;
@@ -4447,7 +4447,7 @@
                     
                     Items.Inline = Library:Create( "Frame" , {
                         Parent = Items.ModeHolder;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -2, 1, -2);
@@ -4465,7 +4465,7 @@
                         BorderColor3 = rgb(0, 0, 0);
                         Parent = Items.Inline;
                         AnchorPoint = vec2(0, 0.5);
-                        Name = " ";
+                        Name = " ";
                         BackgroundTransparency = 1;
                         Position = dim2(0, 5, 0.5, 0);
                         Size = dim2(1, -10, 0, 0);
@@ -4481,7 +4481,7 @@
                     });
                     
                     Items.Accent = Library:Create( "Frame" , {
-                        Name = " ";
+                        Name = " ";
                         Parent = Items.ModeHolder;
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, 0, 0, 2);
@@ -4497,7 +4497,7 @@
                     
                     Items.Outline = Library:Create( "Frame" , {
                         Parent = Items.ModeHolder;
-                        Name = " ";
+                        Name = " ";
                         Position = dim2(0, 0, 0, 2);
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, 0, 0, 1);
@@ -4507,7 +4507,7 @@
                     
                     Items.Fade = Library:Create( "Frame" , {
                         Parent = Items.ModeHolder;
-                        Name = " ";
+                        Name = " ";
                         BackgroundTransparency = 1;
                         Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
@@ -4535,7 +4535,7 @@
                         TextColor3 = themes.preset.text_color;
                         BorderColor3 = rgb(0, 0, 0);
                         Parent = Library.KeybindParent;
-                        Name = " ";
+                        Name = " ";
                         AutomaticSize = Enum.AutomaticSize.XY;
                         BackgroundTransparency = 1;
                         BorderSizePixel = 0;
@@ -4710,7 +4710,7 @@
                     BorderColor3 = rgb(0, 0, 0);
                     Text = "";
                     Parent = self.Items.GroupElements or self.Items.Elements;
-                    Name = " ";
+                    Name = " ";
                     BackgroundTransparency = 1;
                     Size = dim2(1, 0, 0, 0);
                     BorderSizePixel = 0;
@@ -4720,7 +4720,7 @@
                 });
                 
                 Items.Outline = Library:Create( "Frame" , {
-                    Name = " ";
+                    Name = " ";
                     Parent = Items.Button;
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(1, 0, 0, 18);
@@ -4730,7 +4730,7 @@
                 
                 Items.Inline = Library:Create( "Frame" , {
                     Parent = Items.Outline;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 1, 0, 1);
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(1, -2, 1, -2);
@@ -4740,7 +4740,7 @@
                 
                 Items.Background = Library:Create( "Frame" , {
                     Parent = Items.Inline;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 1, 0, 1);
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(1, -2, 1, -2);
@@ -4760,7 +4760,7 @@
                     BorderColor3 = rgb(0, 0, 0);
                     Text = Cfg.Name;
                     Parent = Items.Background;
-                    Name = " ";
+                    Name = " ";
                     Size = dim2(1, 0, 1, 0);
                     BackgroundTransparency = 1;
                     Position = dim2(0, 3, 0, 0);
@@ -4943,7 +4943,7 @@
                 Items.Outline = Library:Create( "Frame" , {
                     Parent = Library.Items;
                     Size = dim2(0, 0, 0, 18);
-                    Name = " ";
+                    Name = " ";
                     AnchorPoint = vec2(1, 0);
                     Position = dim2(0, 7, 0, 46);
                     BorderColor3 = rgb(0, 0, 0);
@@ -4954,7 +4954,7 @@
                 
                 Items.Inline = Library:Create( "Frame" , {
                     Parent = Items.Outline;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 1, 0, 1);
                     BorderColor3 = rgb(0, 0, 0);
                     BorderSizePixel = 0;
@@ -4976,7 +4976,7 @@
                     TextColor3 = rgb(255, 255, 255);
                     BorderColor3 = rgb(0, 0, 0);
                     Text = Cfg.Name;
-                    Name = " ";
+                    Name = " ";
                     AutomaticSize = Enum.AutomaticSize.XY;
                     Size = dim2(1, -4, 1, 0);
                     Position = dim2(0, 4, 0, -2);
@@ -4996,7 +4996,7 @@
                 
                 Items.AccentLine = Library:Create( "Frame" , {
                     Parent = Items.Outline;
-                    Name = " ";
+                    Name = " ";
                     Position = dim2(0, 2, 1, -1);
                     BorderColor3 = rgb(0, 0, 0);
                     Size = dim2(1, -1, 0, 1);
@@ -5007,7 +5007,7 @@
                 
                 Items.Accent = Library:Create( "Frame" , {
                     Parent = Items.Outline;
-                    Name = " ";
+                    Name = " ";
                     ZIndex = 100;
                     Position = dim2(0, 1, 0, 1);
                     BorderColor3 = rgb(0, 0, 0);
