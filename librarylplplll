@@ -277,73 +277,92 @@ getgenv().Loaded = true
         function Library:Draggify(Parent)
             local Dragging = false
             local ActiveInput = nil
+            local ActiveInputType = nil
             local DragStartPos = vec2(0, 0)
             local WindowStartPos = vec2(0, 0)
-            local TargetPos = nil
+            local OriginalPosition = nil
 
             local function ClampPosition(x, y)
                 local viewport = Camera and Camera.ViewportSize or vec2(1280, 720)
-                local winW = Parent.AbsoluteSize.X
-                local winH = Parent.AbsoluteSize.Y
-
-                local maxX = math.max(0, viewport.X - winW)
-                local maxY = math.max(0, viewport.Y - winH)
+                local winSize = Parent.AbsoluteSize
+                local maxX = math.max(0, viewport.X - winSize.X)
+                local maxY = math.max(0, viewport.Y - winSize.Y)
 
                 return math.clamp(x, 0, maxX), math.clamp(y, 0, maxY)
             end
 
             Parent.InputBegan:Connect(function(input)
-                if IsPointerDownInput(input) and not ActiveInput then
-                    Dragging = true
-                    ActiveInput = input
-                    DragStartPos = vec2(input.Position.X, input.Position.Y)
-                    WindowStartPos = vec2(Parent.AbsolutePosition.X, Parent.AbsolutePosition.Y)
-                    TargetPos = WindowStartPos
-                end
-            end)
-
-            Library:Connection(InputService.InputChanged, function(input)
-                if Dragging and input == ActiveInput and IsPointerMoveInput(input) then
-                    local deltaX = input.Position.X - DragStartPos.X
-                    local deltaY = input.Position.Y - DragStartPos.Y
-                    local clampedX, clampedY = ClampPosition(WindowStartPos.X + deltaX, WindowStartPos.Y + deltaY)
-                    TargetPos = vec2(clampedX, clampedY)
-                end
-            end)
-
-            Library:Connection(InputService.InputEnded, function(input)
-                if input == ActiveInput or (ActiveInput and input.UserInputType == ActiveInput.UserInputType and input.UserInputState == Enum.UserInputState.End) then
-                    Dragging = false
-                    ActiveInput = nil
-                end
-            end)
-
-            Library:Connection(RunService.RenderStepped, function(dt)
-                if not Parent or not Parent.Parent then
+                if not IsPointerDownInput(input) or Dragging then
                     return
                 end
 
-                local currentPos = vec2(Parent.AbsolutePosition.X, Parent.AbsolutePosition.Y)
-                local desiredPos = TargetPos or currentPos
-                local clampedX, clampedY = ClampPosition(desiredPos.X, desiredPos.Y)
-                local goal = vec2(clampedX, clampedY)
+                Dragging = true
+                ActiveInput = input
+                ActiveInputType = input.UserInputType
+                DragStartPos = vec2(input.Position.X, input.Position.Y)
+                WindowStartPos = vec2(Parent.AbsolutePosition.X, Parent.AbsolutePosition.Y)
+                OriginalPosition = Parent.Position
+            end)
 
-                if TargetPos then
-                    TargetPos = goal
+            Library:Connection(InputService.InputChanged, function(input)
+                if not Dragging or not ActiveInput then
+                    return
                 end
 
-                local alpha = math.clamp(1 - math.exp(-24 * (dt or (1 / 60))), 0, 1)
-                local smoothed = currentPos:Lerp(goal, Dragging and alpha or math.clamp(1 - math.exp(-18 * (dt or (1 / 60))), 0, 1))
+                local isMatchingMove = false
 
-                if (smoothed - goal).Magnitude < 0.25 then
-                    smoothed = goal
+                if ActiveInputType == Enum.UserInputType.MouseButton1 then
+                    isMatchingMove = input.UserInputType == Enum.UserInputType.MouseMovement
+                elseif ActiveInputType == Enum.UserInputType.Touch then
+                    isMatchingMove = input == ActiveInput
                 end
 
-                if math.abs(currentPos.X - smoothed.X) > 0.05 or math.abs(currentPos.Y - smoothed.Y) > 0.05 then
-                    Parent.Position = dim_offset(smoothed.X, smoothed.Y)
+                if not isMatchingMove then
+                    return
+                end
+
+                local delta = vec2(
+                    input.Position.X - DragStartPos.X,
+                    input.Position.Y - DragStartPos.Y
+                )
+
+                local targetX, targetY = ClampPosition(
+                    WindowStartPos.X + delta.X,
+                    WindowStartPos.Y + delta.Y
+                )
+
+                local clampedDeltaX = targetX - WindowStartPos.X
+                local clampedDeltaY = targetY - WindowStartPos.Y
+
+                Parent.Position = dim2(
+                    OriginalPosition.X.Scale,
+                    OriginalPosition.X.Offset + clampedDeltaX,
+                    OriginalPosition.Y.Scale,
+                    OriginalPosition.Y.Offset + clampedDeltaY
+                )
+            end)
+
+            Library:Connection(InputService.InputEnded, function(input)
+                if not Dragging or not ActiveInput then
+                    return
+                end
+
+                local shouldStop = false
+
+                if ActiveInputType == Enum.UserInputType.MouseButton1 then
+                    shouldStop = input.UserInputType == Enum.UserInputType.MouseButton1
+                elseif ActiveInputType == Enum.UserInputType.Touch then
+                    shouldStop = input == ActiveInput
+                end
+
+                if shouldStop then
+                    Dragging = false
+                    ActiveInput = nil
+                    ActiveInputType = nil
+                    OriginalPosition = nil
                 end
             end)
-        end 
+        end
 
         function Library:Convert(str)
             local Values = {}
