@@ -258,6 +258,26 @@ getgenv().Loaded = true
             end)
         end
         
+        function Library:IsPointInside(Object, Position)
+            if type(Object) == "table" then
+                for _, obj in Object do
+                    if Library:IsPointInside(obj, Position) then
+                        return true
+                    end
+                end
+                return false
+            end
+
+            if not Object or not Object.Parent then
+                return false
+            end
+
+            local pos = Object.AbsolutePosition
+            local size = Object.AbsoluteSize
+            return Position.X >= pos.X and Position.X <= pos.X + size.X
+                and Position.Y >= pos.Y and Position.Y <= pos.Y + size.Y
+        end
+
         function Library:Hovering(Object)
             if type(Object) == "table" then 
                 for _,obj in Object do 
@@ -274,94 +294,78 @@ getgenv().Loaded = true
             end 
         end  
 
-        function Library:Draggify(Parent)
-            local Dragging = false
-            local ActiveInput = nil
-            local ActiveInputType = nil
-            local DragStartPos = vec2(0, 0)
-            local WindowStartPos = vec2(0, 0)
-            local OriginalPosition = nil
+        function Library:Draggify(Parent, DragArea)
+            local IsMobile = InputService.TouchEnabled and not InputService.KeyboardEnabled
+            local Area = DragArea or Parent
+            local MouseDragging = false
+            local TouchDragging = false
+            local TouchInput = nil
+            local MouseStart = vec2(0, 0)
+            local TouchStart = vec2(0, 0)
+            local WindowStart = UDim2.new()
 
-            local function ClampPosition(x, y)
-                local viewport = Camera and Camera.ViewportSize or vec2(1280, 720)
-                local winSize = Parent.AbsoluteSize
-                local maxX = math.max(0, viewport.X - winSize.X)
-                local maxY = math.max(0, viewport.Y - winSize.Y)
-
-                return math.clamp(x, 0, maxX), math.clamp(y, 0, maxY)
+            local function ApplyDelta(delta)
+                Parent.Position = UDim2.new(
+                    WindowStart.X.Scale,
+                    WindowStart.X.Offset + delta.X,
+                    WindowStart.Y.Scale,
+                    WindowStart.Y.Offset + delta.Y
+                )
             end
 
-            Parent.InputBegan:Connect(function(input)
-                if not IsPointerDownInput(input) or Dragging then
-                    return
-                end
+            if IsMobile then
+                Area.InputBegan:Connect(function(input)
+                    if input.UserInputType ~= Enum.UserInputType.Touch or TouchDragging then
+                        return
+                    end
 
-                Dragging = true
-                ActiveInput = input
-                ActiveInputType = input.UserInputType
-                DragStartPos = vec2(input.Position.X, input.Position.Y)
-                WindowStartPos = vec2(Parent.AbsolutePosition.X, Parent.AbsolutePosition.Y)
-                OriginalPosition = Parent.Position
-            end)
+                    TouchDragging = true
+                    TouchInput = input
+                    TouchStart = vec2(input.Position.X, input.Position.Y)
+                    WindowStart = Parent.Position
+                end)
 
-            Library:Connection(InputService.InputChanged, function(input)
-                if not Dragging or not ActiveInput then
-                    return
-                end
+                Library:Connection(InputService.InputChanged, function(input)
+                    if not TouchDragging or input ~= TouchInput then
+                        return
+                    end
 
-                local isMatchingMove = false
+                    local current = vec2(input.Position.X, input.Position.Y)
+                    ApplyDelta(current - TouchStart)
+                end)
 
-                if ActiveInputType == Enum.UserInputType.MouseButton1 then
-                    isMatchingMove = input.UserInputType == Enum.UserInputType.MouseMovement
-                elseif ActiveInputType == Enum.UserInputType.Touch then
-                    isMatchingMove = input == ActiveInput
-                end
+                Library:Connection(InputService.InputEnded, function(input)
+                    if TouchDragging and input == TouchInput then
+                        TouchDragging = false
+                        TouchInput = nil
+                    end
+                end)
+            else
+                Area.InputBegan:Connect(function(input)
+                    if input.UserInputType ~= Enum.UserInputType.MouseButton1 or MouseDragging then
+                        return
+                    end
 
-                if not isMatchingMove then
-                    return
-                end
+                    MouseDragging = true
+                    MouseStart = vec2(input.Position.X, input.Position.Y)
+                    WindowStart = Parent.Position
+                end)
 
-                local delta = vec2(
-                    input.Position.X - DragStartPos.X,
-                    input.Position.Y - DragStartPos.Y
-                )
+                Library:Connection(InputService.InputChanged, function(input)
+                    if not MouseDragging or input.UserInputType ~= Enum.UserInputType.MouseMovement then
+                        return
+                    end
 
-                local targetX, targetY = ClampPosition(
-                    WindowStartPos.X + delta.X,
-                    WindowStartPos.Y + delta.Y
-                )
+                    local current = vec2(input.Position.X, input.Position.Y)
+                    ApplyDelta(current - MouseStart)
+                end)
 
-                local clampedDeltaX = targetX - WindowStartPos.X
-                local clampedDeltaY = targetY - WindowStartPos.Y
-
-                Parent.Position = dim2(
-                    OriginalPosition.X.Scale,
-                    OriginalPosition.X.Offset + clampedDeltaX,
-                    OriginalPosition.Y.Scale,
-                    OriginalPosition.Y.Offset + clampedDeltaY
-                )
-            end)
-
-            Library:Connection(InputService.InputEnded, function(input)
-                if not Dragging or not ActiveInput then
-                    return
-                end
-
-                local shouldStop = false
-
-                if ActiveInputType == Enum.UserInputType.MouseButton1 then
-                    shouldStop = input.UserInputType == Enum.UserInputType.MouseButton1
-                elseif ActiveInputType == Enum.UserInputType.Touch then
-                    shouldStop = input == ActiveInput
-                end
-
-                if shouldStop then
-                    Dragging = false
-                    ActiveInput = nil
-                    ActiveInputType = nil
-                    OriginalPosition = nil
-                end
-            end)
+                Library:Connection(InputService.InputEnded, function(input)
+                    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                        MouseDragging = false
+                    end
+                end)
+            end
         end
 
         function Library:Convert(str)
@@ -1318,7 +1322,7 @@ getgenv().Loaded = true
             end
 
             do -- Other
-                Library:Draggify(Items.Window)
+                Library:Draggify(Items.Window, Items.TitleHolder)
                 Library:Resizify(Items.Window)
             end
 
@@ -1782,14 +1786,15 @@ getgenv().Loaded = true
             function Cfg.Set(bool)
                 Flags[Cfg.Flag] = bool
 
-                Cfg.Callback(bool)
-
-                Library:Tween(Items.ToggleComponent, {BackgroundColor3 = bool and themes.preset.accent or themes.preset.inline})
-                Library:Tween(Items.Inline, {BackgroundColor3 = bool and themes.preset.accent or themes.preset.background})
-                Library:Tween(Items.Circle, {BackgroundColor3 = bool and rgb(255, 255, 255) or themes.preset.deselected, Position = bool and dim2(1, -10, 0.5, 0) or dim2(0, 2, 0.5, 0)})                
+                local IsMobile = InputService.TouchEnabled and not InputService.KeyboardEnabled
+                local ToggleTweenInfo = TweenInfo.new(IsMobile and 0.12 or 0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                Library:Tween(Items.ToggleComponent, {BackgroundColor3 = bool and themes.preset.accent or themes.preset.inline}, ToggleTweenInfo)
+                Library:Tween(Items.Inline, {BackgroundColor3 = bool and themes.preset.accent or themes.preset.background}, ToggleTweenInfo)
+                Library:Tween(Items.Circle, {BackgroundColor3 = bool and rgb(255, 255, 255) or themes.preset.deselected, Position = bool and dim2(1, -10, 0.5, 0) or dim2(0, 2, 0.5, 0)}, ToggleTweenInfo)
+                task.spawn(Cfg.Callback, bool)
             end
             
-            Items.Toggle.MouseButton1Click:Connect(function()
+            Items.Toggle.Activated:Connect(function()
                 Cfg.Enabled = not Cfg.Enabled
                 Cfg.Set(Cfg.Enabled)
             end)
@@ -2138,7 +2143,8 @@ getgenv().Loaded = true
                 Items.DropdownElements.Visible = bool 
                 Items.DropdownElements.Parent = bool and Library.Items or Library.Other
 
-                Library:Tween(Items.Arrow, {Rotation = bool and 180 or 0})
+                local IsMobile = InputService.TouchEnabled and not InputService.KeyboardEnabled
+                Library:Tween(Items.Arrow, {Rotation = bool and 180 or 0}, TweenInfo.new(IsMobile and 0.12 or 0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out))
             end
             
             function Cfg.Set(value)
@@ -2173,7 +2179,7 @@ getgenv().Loaded = true
                 for _,option in options do
                     local Button = Cfg.RenderOption(option)
                     
-                    Button.MouseButton1Down:Connect(function()
+                    Button.Activated:Connect(function()
                         if Cfg.Multi then 
                             local Selected = table.find(Cfg.MultiItems, Button.Text)
                             
@@ -2194,19 +2200,19 @@ getgenv().Loaded = true
                 end
             end
 
-            Items.Outline.MouseButton1Click:Connect(function()
-                Cfg.Open = not Cfg.Open 
-
+            Items.Outline.Activated:Connect(function()
+                Cfg.Open = not Cfg.Open
                 Cfg.SetVisible(Cfg.Open)
             end)
 
             Library:Connection(InputService.InputBegan, function(input)
                 if IsPointerDownInput(input) then
-                    if not Library:Hovering({Items.DropdownElements, Items.Dropdown}) then
+                    local pointerPosition = vec2(input.Position.X, input.Position.Y)
+                    if not Library:IsPointInside({Items.DropdownElements, Items.Dropdown}, pointerPosition) then
                         Cfg.SetVisible(false)
                         Cfg.Open = false
-                    end 
-                end 
+                    end
+                end
             end)
 
             Flags[Cfg.Flag] = {} 
